@@ -65,6 +65,27 @@ the local FastAPI service on port 8000, so the website uses the local database
 without editing source files. SQLite mode binds to loopback by default.
 Stop both processes with Ctrl+C in the launcher terminal.
 
+## Run the app with Ciclopes
+
+The Ciclopes-enabled launcher closes earlier RevCapstone/Ciclopes listeners on
+the development ports, then starts the frontend, the local database API, and the
+Ciclopes FastAPI service together. Ctrl+C stops all of them:
+
+```bash
+npm run dev:all
+```
+
+This is the one-command local development option. It uses the test database;
+plain `npm run dev` remains frontend-only.
+
+Initialize the local test database first with `npm run db:test:init`. Ciclopes
+needs its own Python 3.11 environment and `.env` configuration; follow
+[`Ciclopes-API/MACOS.md`](Ciclopes-API/MACOS.md). If that environment is outside
+`Ciclopes-API/.venv`, set `CICLOPES_PYTHON` to its Python executable. Vite serves
+the app on port 5173, the database API uses port 8000, and Ciclopes uses port
+8001. Vite forwards `/ciclopes/*` to Ciclopes, so the browser uses the local
+service without entering an API URL.
+
 The checked-in `.env.test` contains **local-only test settings**, including a
 public development signing key. Never use those settings on a public deployment.
 No SQL credentials, SQL Server, system ODBC driver, or SSH tunnel is needed for
@@ -528,3 +549,108 @@ a search field. Selecting a game opens its saved scorecard for viewing or
 continuing. Start Game opens the home page's event/establishment setup and starts
 a fresh game. The menu omits the placeholder Sessions, Ciclops, Smart Dot, and
 Smart Watch destinations.
+
+
+### Interface translations
+
+The shared language layer translates page text, buttons, titles, placeholders,
+and accessibility labels automatically, including content added after loading.
+It preserves the original English text when switching languages and leaves form
+values, native language names, and elements marked `translate="no"` untouched.
+No interface text or user records are sent to a translation service.
+
+When adding or changing wording, add its English key and all five language values
+in `frontend/js/translations.js`. Existing wording needs no per-element attributes.
+Use `{name}` or `{count}` placeholders for changing messages; preserve placeholder
+names in every language. Mark user-supplied names and other record values with
+`translate="no"`, even if they happen to match interface words such as “Save”.
+Existing `data-i18n` attributes remain supported.
+
+Run `npm run check:translations` (Windows: `npm.cmd run check:translations`) to
+find static page wording without dictionary coverage. Dynamic messages need
+matching dictionary entries and regression tests. Unknown wording remains in
+English until its translations are provided; it is not machine-translated.
+
+
+### Game nicknames and home-page layouts
+
+On **Games**, use the pencil button to name a saved game (up to 100 characters).
+Clear the nickname to restore its game-number label. Nicknames appear in the
+saved-game list and game details and are included in game searches. Only the
+owning account may rename a game; nicknames do not affect scores or statistics.
+
+In **Account Settings → Edit Home Page**, choose modules and save the layout.
+Signed-in users save through `GET/PUT /auth/me/home-layout`, so their layout loads
+on other devices. Guests use browser storage. Failed server saves leave the
+editor open for retry; they are not reported as saved. Layouts are validated for
+known modules, duplicates, grid bounds and overlapping cells.
+
+SQL Server requires `Database/scripts/migrate_game_nicknames_home_layouts.sql`
+**before deploying the updated API**. Back up the target database, then run this
+idempotent migration using an authorized database administrator. It adds:
+
+| Table | Field | SQL Server type / purpose |
+| --- | --- | --- |
+| games | nickname | NVARCHAR(100), nullable |
+| user_home_layouts | user_id | INT, primary key and foreign key to users |
+| user_home_layouts | layout_version | INT, currently 1 |
+| user_home_layouts | layout_json | NVARCHAR(MAX), validated JSON module positions |
+| user_home_layouts | updated_at | DATETIME2, server-generated UTC time |
+
+The separate preferences table stores one layout per user; `users.user_id` is
+unchanged. The API sends `layout_json` as a JSON array, while SQL Server stores
+its serialized text. Layout rows cascade when a user is deleted.
+
+For an existing local SQLite test database, `npm run db:test:init` (Windows:
+`npm.cmd run db:test:init`) applies the additive schema updates without resetting
+records. Restart the local API afterward. Remote SQL Server tests now require
+this migration as well; regular `npm test` uses isolated local/mocked databases.
+
+
+### Rearranging the home page
+
+Hold a home widget or an empty home area for about half a second to enter
+rearrange mode. You can also select **Edit Home Page** on Home or in Account
+Settings. Slide tiles into different spots; neighboring tiles shift live to make room
+while you drag. Near the screen edges, dragging scrolls the page.
+
+Use **Add Module** in the top toolbar to add a widget to the next available
+spot. Tap a tile for move/remove options, or use the arrow keys on a focused tile. **Done** saves through the existing account
+layout API (or browser storage for guests). **Cancel** discards the draft;
+invalid drops and interrupted drags do not change the saved layout. Reduced
+motion preferences turn off the tile animation. No database migration is needed
+for these interaction changes.
+
+
+Stats, Games, and Ball Arsenal widgets have a corner resize handle in rearrange
+mode. Drag outward to expand into a two-by-two preview, or inward to return to a
+compact shortcut. The handle also supports arrow keys (right/down expands,
+left/up compacts). Stats shows completed games, average and highest score; Games
+shows recent saved games; Ball Arsenal shows up to three saved balls. Selecting
+a widget opens its full page. Guests see a sign-in message instead of private
+data, and failed loads show an error rather than made-up statistics.
+
+Widget size is saved as an optional `size` value (`small`/`large`) within the
+existing layout JSON. Deploy the updated API before saving expanded layouts;
+no SQL schema migration is needed. Older layouts without sizes remain valid.
+
+
+The merged account settings support **Auto** appearance, which follows the
+system light/dark setting. Home widgets also support theme color presets through
+the tile options; their preset names are validated and saved alongside sizes in
+the existing layout JSON. Custom colors preserve readable text in both themes.
+
+The shared game-start dialog can continue a recent matching session or start a
+new session. The Games page can filter games by another game's session, while
+retaining nicknames, rename/delete controls, and search. The shared dialog also
+participates in automatic interface translations, including its dynamic content.
+
+
+To choose a Stats widget's content, enter rearrange mode, select the Stats tile,
+and choose **Choose statistics**. Select one to three metrics, apply the choices,
+then select **Done** to save the layout. Available metrics are completed games,
+average score, highest score, latest completed-game score, and invalid games.
+The default remains completed games, average, and highest score. Selections are
+stored in the Stats layout entry's optional `metrics` list; existing layouts
+retain their defaults. This requires deploying the updated API, with no SQL
+schema migration. The full statistics page is unchanged.

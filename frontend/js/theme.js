@@ -47,7 +47,7 @@ export function getTheme() {
 export function setTheme(value) {
     const preference = ["auto", "light", "dark"].includes(value) ? value : "dark";
     const theme = preference === "auto"
-        ? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark")
+        ? (window.matchMedia?.("(prefers-color-scheme: light)")?.matches ? "light" : "dark")
         : preference;
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;

@@ -972,11 +972,13 @@ class GameSetupDialog extends HTMLElement {
             this.unassignedEventId = sessions.find((session) => !visibleEventIds.has(Number(session.event_id)))?.event_id ?? null;
             for (const event of events) {
                 if (event.enabled === false || event.enabled === 0 || event.event_type === "SystemUnassigned") continue;
-                this.eventSelect.append(new Option(event.event_name, event.event_id));
+                const option = new Option(event.event_name, event.event_id);
+                option.setAttribute("translate", "no"); this.eventSelect.append(option);
             }
             for (const establishment of establishments) {
                 if (establishment.enabled === false || establishment.enabled === 0) continue;
-                this.establishmentSelect.append(new Option(establishment.establishment_name, establishment.establishment_id));
+                const option = new Option(establishment.establishment_name, establishment.establishment_id);
+                option.setAttribute("translate", "no"); this.establishmentSelect.append(option);
             }
 
             if (eventId !== null) {
