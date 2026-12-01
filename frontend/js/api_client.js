@@ -1,23 +1,18 @@
-import { snapshotGuestGame, restoreGuestGame } from "./cache.js";
+import { expireAuthSession, getRequestAuthToken } from "./AuthSession.js";
 
 // Hosted by default; the combined local launcher supplies /api via Vite.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://api.revmetrix.io";
 
 async function request(path, options = {}, authenticated = true) {
     const headers = new Headers(options.headers);
+    const requestToken = authenticated ? getRequestAuthToken() : null;
 
     if (options.body !== undefined) {
         headers.set("Content-Type", "application/json");
     }
 
     if (authenticated) {
-        const token = sessionStorage.getItem("authentication_token");
-
-        if (!token || token === "null") {
-            throw new Error("Please log in first.");
-        }
-
-        headers.set("Authorization", `Bearer ${token}`);
+        headers.set("Authorization", `Bearer ${requestToken}`);
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -32,9 +27,7 @@ async function request(path, options = {}, authenticated = true) {
 
     if (!response.ok) {
         if (response.status === 401 && authenticated) {
-            const localGame = snapshotGuestGame(false);
-            sessionStorage.clear();
-            restoreGuestGame(localGame);
+            expireAuthSession(requestToken);
         }
 
         const detail = data?.detail;

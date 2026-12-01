@@ -14,5 +14,6 @@ export default {
     "Clear filters": "Effacer les filtres",
     "Date": "Date",
     "Name": "Nom",
+    "Submit": "Envoyer",
     "Done": "Terminé"
 };

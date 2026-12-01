@@ -54,8 +54,6 @@
 
     --pfp-right-margin: 5dvw;
 
-    --pfp-dropdown-right-margin-mod: 5.0;
-
     --sidebar-color-hover: #adadad;
     --sidebar-section-height: var(--hamburger-button-size);
     --sidebar-animation-time: 0.3s;
@@ -285,18 +283,19 @@
 }
 
 .dropdown_arrow_container {
+    position: relative;
     height: 20%;
     width: 100%;
-    display: flex;
-    flex-direction: row;
-    justify-content: end;
 }
 .dropdown_arrow {
     fill: var(--field-color);
     stroke: none;
     height: 100%;
     aspect-ratio: 1/1;
-    margin-right: calc(var(--navbar-height) / 2 + var(--pfp-right-margin) / var(--pfp-dropdown-right-margin-mod));
+    position: absolute;
+    top: 0;
+    left: var(--pfp-arrow-offset, 50%);
+    transform: translateX(-50%);
 }
 .dropdown_area {
     background-color: var(--field-color);

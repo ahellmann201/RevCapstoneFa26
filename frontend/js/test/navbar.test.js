@@ -10,16 +10,61 @@ vi.mock("../popups.js", () => ({
     createAuthPopup: vi.fn(), openAuthPopup: vi.fn(), createLogoutPopup: vi.fn(), showLogOutPopup: vi.fn(),
 }));
 vi.mock("../reconnect.js", () => ({ retryConnection: vi.fn() }));
+vi.mock("../AuthSession.js", () => ({
+    AUTH_SESSION_EXPIRED_EVENT: "auth-session-expired",
+    consumeAuthSessionNotice: vi.fn(),
+}));
 import { loadNavbar, openSidebar } from "../navbar.js";
+import { createAuthPopup, openAuthPopup } from "../popups.js";
+import { AUTH_SESSION_EXPIRED_EVENT, consumeAuthSessionNotice } from "../AuthSession.js";
 
 let media;
+let resizeObservers;
+
+class MockResizeObserver {
+    constructor(callback) {
+        this.callback = callback;
+        this.observe = vi.fn();
+        this.disconnect = vi.fn();
+        resizeObservers.push(this);
+    }
+}
+
+function setArrowReferenceBounds(profileLeft, profileWidth, arrowContainerLeft) {
+    const profilePicture = document.getElementById("profile-picture-container");
+    const arrowContainer = document.querySelector(".dropdown_arrow_container");
+    const profileBounds = new DOMRect(profileLeft, 20, profileWidth, profileWidth);
+    const arrowContainerBounds = new DOMRect(arrowContainerLeft, 72, 168, 22);
+    vi.spyOn(profilePicture, "getBoundingClientRect").mockReturnValue(profileBounds);
+    vi.spyOn(arrowContainer, "getBoundingClientRect").mockReturnValue(arrowContainerBounds);
+}
+
 beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    resizeObservers = [];
+    vi.stubGlobal("ResizeObserver", MockResizeObserver);
+    consumeAuthSessionNotice.mockReturnValue(null);
+    createAuthPopup.mockImplementation(type => {
+        const popupId = `${type}_popup`;
+        if (document.getElementById(popupId)) return;
+        const popup = document.createElement("dialog");
+        popup.id = popupId;
+        const title = document.createElement("h2");
+        title.id = `${type}_title`;
+        popup.append(title);
+        document.body.append(popup);
+    });
     document.body.className = "";
     document.body.innerHTML = "<navbar></navbar><main>Content</main>";
     media = { matches: false, addEventListener: vi.fn() };
     vi.stubGlobal("matchMedia", () => media);
 });
-afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+});
 
 it("opens the mobile drawer and closes it with Escape or its backdrop", () => {
     loadNavbar();
@@ -107,4 +152,103 @@ it("ignores scrolling, cancelled gestures, controls, game lane and desktop swipe
     media.matches = true;
     swipe(main, 110);
     expect(document.body.classList.contains("navigation-open")).toBe(false);
+});
+
+it.each([
+    { layout: "narrow screen", profileLeft: 260, profileWidth: 44, containerLeft: 134, expectedOffset: 148 },
+    { layout: "wide screen", profileLeft: 1100, profileWidth: 44, containerLeft: 996, expectedOffset: 126 },
+    { layout: "offset container", profileLeft: 560, profileWidth: 64, containerLeft: 450, expectedOffset: 142 },
+])("centers the account-menu arrow on the profile picture in a $layout", ({
+    profileLeft, profileWidth, containerLeft, expectedOffset,
+}) => {
+    loadNavbar();
+    setArrowReferenceBounds(profileLeft, profileWidth, containerLeft);
+    const profilePicture = document.getElementById("profile-picture-container");
+    const dropdown = document.getElementById("pfp-dropdown");
+
+    profilePicture.click();
+
+    expect(dropdown.classList.contains("pfp_dropdown_active")).toBe(true);
+    expect(dropdown.style.getPropertyValue("--pfp-arrow-offset")).toBe(`${expectedOffset}px`);
+    profilePicture.click();
+    expect(dropdown.classList.contains("pfp_dropdown_inactive")).toBe(true);
+});
+
+it("updates the arrow when the open menu's layout changes", () => {
+    loadNavbar();
+    setArrowReferenceBounds(260, 44, 134);
+    const profilePicture = document.getElementById("profile-picture-container");
+    const dropdown = document.getElementById("pfp-dropdown");
+    const observer = resizeObservers[0];
+    profilePicture.click();
+
+    setArrowReferenceBounds(1100, 44, 996);
+    observer.callback();
+
+    expect(dropdown.style.getPropertyValue("--pfp-arrow-offset")).toBe("126px");
+    const observedElements = observer.observe.mock.calls.map(([element]) => element);
+    expect(observedElements).toEqual(expect.arrayContaining([
+        document.querySelector("#navbar .navbar_body"), profilePicture, dropdown,
+    ]));
+});
+
+it("waits to measure a hidden menu until it is reopened", () => {
+    loadNavbar();
+    setArrowReferenceBounds(260, 44, 134);
+    const profilePicture = document.getElementById("profile-picture-container");
+    const dropdown = document.getElementById("pfp-dropdown");
+    profilePicture.click();
+    profilePicture.click();
+    setArrowReferenceBounds(560, 64, 450);
+    profilePicture.getBoundingClientRect.mockClear();
+
+    resizeObservers[0].callback();
+
+    expect(profilePicture.getBoundingClientRect).not.toHaveBeenCalled();
+    profilePicture.click();
+    expect(dropdown.style.getPropertyValue("--pfp-arrow-offset")).toBe("142px");
+});
+
+it("disconnects the previous layout observer when rebuilding the navbar", () => {
+    loadNavbar();
+    const previousObserver = resizeObservers[0];
+
+    loadNavbar();
+
+    expect(previousObserver.disconnect).toHaveBeenCalledOnce();
+    const currentObserver = resizeObservers[1];
+    const profilePicture = document.getElementById("profile-picture-container");
+    expect(currentObserver.observe).toHaveBeenCalledWith(profilePicture);
+});
+
+it("opens the login dialog with the session notice after a reload", () => {
+    const notice = "Your session has expired or is no longer valid. Please log in again.";
+    consumeAuthSessionNotice.mockReturnValueOnce(notice);
+
+    loadNavbar();
+
+    const message = document.querySelector("#login_popup [role=status]");
+    expect(message.textContent).toBe(notice);
+    expect(openAuthPopup).toHaveBeenCalledExactlyOnceWith("login_popup");
+    loadNavbar();
+    expect(openAuthPopup).toHaveBeenCalledOnce();
+    expect(document.querySelectorAll("#login_popup [role=status]")).toHaveLength(1);
+});
+
+it("does not open the login dialog when there is no session notice", () => {
+    loadNavbar();
+
+    expect(openAuthPopup).not.toHaveBeenCalled();
+    expect(document.querySelector("#login_popup [role=status]")).toBeNull();
+});
+
+it("registers only one reload handler when the navbar is rebuilt", () => {
+    loadNavbar();
+    loadNavbar();
+    const reload = vi.fn();
+    vi.stubGlobal("window", { location: { reload } });
+
+    document.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+
+    expect(reload).toHaveBeenCalledOnce();
 });

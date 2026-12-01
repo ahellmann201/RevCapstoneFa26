@@ -8,10 +8,12 @@ import { addPfpToContainer } from "./data_handling.js";
 import { createAuthPopup, openAuthPopup, createLogoutPopup, showLogOutPopup } from "./popups.js";
 import { retryConnection } from "./reconnect.js";
 import "./api_client.js";
+import { AUTH_SESSION_EXPIRED_EVENT, consumeAuthSessionNotice } from "./AuthSession.js";
 
 retryConnection(true);
 
 let swipeListeners;
+let pfpDropdownResizeObserver;
 function enableMenuSwipe() {
     swipeListeners?.abort();
     swipeListeners = new AbortController();
@@ -105,12 +107,38 @@ export function goToStats() {window.location.href = "/stats.html";}
 export function goToSmartWatch() {window.location.href = "/smart_watch.html";}
 export function goToAccountSettings() {window.location.href = "/account_settings.html";}
 
+function alignPfpDropdownArrow() {
+    const dropdown = document.getElementById("pfp-dropdown");
+    if (!dropdown?.classList.contains("pfp_dropdown_active")) return;
+
+    const profilePicture = document.getElementById("profile-picture-container");
+    const arrowContainer = dropdown.querySelector(".dropdown_arrow_container");
+    const profileBounds = profilePicture.getBoundingClientRect();
+    const arrowContainerBounds = arrowContainer.getBoundingClientRect();
+    const profileCenterX = profileBounds.left + profileBounds.width / 2;
+    // Convert the picture's viewport position to an offset inside the arrow container.
+    const arrowOffset = profileCenterX - arrowContainerBounds.left;
+    dropdown.style.setProperty("--pfp-arrow-offset", `${arrowOffset}px`);
+}
+
+function observePfpDropdownLayout() {
+    pfpDropdownResizeObserver?.disconnect();
+    pfpDropdownResizeObserver = new ResizeObserver(alignPfpDropdownArrow);
+    const navbarBody = document.querySelector("#navbar .navbar_body");
+    const profilePicture = document.getElementById("profile-picture-container");
+    const dropdown = document.getElementById("pfp-dropdown");
+    pfpDropdownResizeObserver.observe(navbarBody);
+    pfpDropdownResizeObserver.observe(profilePicture);
+    pfpDropdownResizeObserver.observe(dropdown);
+}
+
 export function togglePfpDropdown() {
     const dropdown = document.getElementById("pfp-dropdown");
 
     if (dropdown.classList.contains("pfp_dropdown_inactive")) {
         dropdown.classList.add("pfp_dropdown_active");
         dropdown.classList.remove("pfp_dropdown_inactive");
+        alignPfpDropdownArrow();
         return;
     }
 
@@ -121,7 +149,26 @@ export function togglePfpDropdown() {
     }
 }
 
+function reloadAfterSessionExpires() {
+    // Rebuild account-specific page content in guest mode after clearing the session.
+    window.location.reload();
+}
+
+function showAuthSessionNotice() {
+    const notice = consumeAuthSessionNotice();
+    if (!notice) return;
+
+    const loginTitle = document.getElementById("login_title");
+    const message = document.createElement("p");
+    message.className = "popup_description";
+    message.setAttribute("role", "status");
+    message.textContent = notice;
+    loginTitle.after(message);
+    openAuthPopup("login_popup");
+}
+
 export function loadNavbar() {
+    document.addEventListener(AUTH_SESSION_EXPIRED_EVENT, reloadAfterSessionExpires);
     const navbar = document.querySelector("navbar");
     document.body.classList.add("has-app-shell");
 
@@ -239,6 +286,7 @@ export function loadNavbar() {
 
 
     addPfpToContainer("profile-picture-container", "/icons/default_pfp.png");
+    observePfpDropdownLayout();
 
 
     document
@@ -369,6 +417,7 @@ export function loadNavbar() {
     updateSidebarAccessibility();
     enableMenuSwipe();
     initializeLanguage();
+    showAuthSessionNotice();
     void syncAccountLanguage();
 
 }

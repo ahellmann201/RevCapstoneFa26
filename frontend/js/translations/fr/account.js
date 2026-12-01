@@ -15,6 +15,8 @@ export default {
     "Username cannot be changed": "Le nom d’utilisateur ne peut pas être modifié",
     "No Display Name": "Aucun nom affiché",
     "Reset Password": "Réinitialiser le mot de passe",
+    "Change Password": "Modifier le mot de passe",
+    "Current Password": "Mot de passe actuel",
     "New Password": "Nouveau mot de passe",
     "Confirm New Password": "Confirmer le nouveau mot de passe",
     "Confirm Password": "Confirmer le mot de passe",

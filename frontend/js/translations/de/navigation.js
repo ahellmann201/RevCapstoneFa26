@@ -14,5 +14,6 @@ export default {
     "Clear filters": "Filter zurücksetzen",
     "Date": "Datum",
     "Name": "Name",
+    "Submit": "Absenden",
     "Done": "Fertig"
 };

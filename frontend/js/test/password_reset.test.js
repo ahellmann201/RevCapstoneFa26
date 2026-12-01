@@ -1,99 +1,190 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("../database.js", () => ({ request: vi.fn() }));
+vi.mock("../navbar.js", () => ({ loadNavbar: vi.fn() }));
+vi.mock("../authentication.js", () => ({
+    getAuthToken: () => sessionStorage.getItem("authentication_token"),
+}));
 import { request } from "../database.js";
 
-function resetPage(token = null) {
-    history.replaceState(null, "", "/reset_password.html");
-    if (token) window.location.hash = `token=${encodeURIComponent(token)}`;
-    document.body.innerHTML = `
-        <form id="request-reset" style="display:grid">
-            <input id="recovery-email"><button type="submit">Send reset link</button>
-        </form>
-        <form id="complete-reset">
-            <input id="new-password"><input id="confirm-password"><button type="submit">Reset password</button>
-        </form>
-        <p id="recovery-status" role="status"></p>`;
+const PASSWORD_PAGE_HTML = readFileSync("frontend/reset_password.html", "utf8");
+const CURRENT_PASSWORD = "current-password";
+const NEW_PASSWORD = "new-password";
+
+let form;
+let currentPassword;
+let newPassword;
+let confirmPassword;
+let submitButton;
+let status;
+
+function fillPasswords(confirmation = NEW_PASSWORD) {
+    currentPassword.value = CURRENT_PASSWORD;
+    newPassword.value = NEW_PASSWORD;
+    confirmPassword.value = confirmation;
+}
+
+function submitPasswordChange() {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 }
 
 beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
     sessionStorage.clear();
-    resetPage();
-});
-
-it("requests a reset link with a trimmed email and reports the server message", async () => {
-    request.mockResolvedValue({ message: "Check your email for a reset link." });
-    await import("../password_reset.js");
-    const form = document.getElementById("request-reset");
-    document.getElementById("recovery-email").value = "  bowler@example.com  ";
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-
-    await vi.waitFor(() => expect(document.getElementById("recovery-status").textContent).toBe("Check your email for a reset link."));
-    expect(request).toHaveBeenCalledWith("/auth/password-reset/request", {
-        method: "POST", body: JSON.stringify({ email: "bowler@example.com" }),
-    }, false);
-    expect(form.querySelector("button").disabled).toBe(false);
-});
-
-it("shows request failures and re-enables the request button for retry", async () => {
-    request.mockRejectedValue(new Error("Service unavailable"));
-    await import("../password_reset.js");
-    const form = document.getElementById("request-reset");
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-
-    await vi.waitFor(() => expect(document.getElementById("recovery-status").textContent).toBe("Service unavailable"));
-    expect(form.querySelector("button").disabled).toBe(false);
-});
-
-it("shows the completion form for a token and rejects mismatched passwords locally", async () => {
-    resetPage("secret-token");
-    await import("../password_reset.js");
-    const requestForm = document.getElementById("request-reset");
-    const completeForm = document.getElementById("complete-reset");
-    expect(requestForm.hidden).toBe(true);
-    expect(requestForm.style.display).toBe("none");
-    expect(completeForm.hidden).toBe(false);
-    expect(window.location.hash).toBe("");
-
-    document.getElementById("new-password").value = "long-password";
-    document.getElementById("confirm-password").value = "different-password";
-    completeForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(document.getElementById("recovery-status").textContent).toBe("Passwords do not match."));
-    expect(request).not.toHaveBeenCalled();
-    expect(completeForm.hidden).toBe(false);
-});
-
-it("completes a reset, clears the stored token, and resets the form", async () => {
-    resetPage("secret-token");
     sessionStorage.setItem("authentication_token", "old-token");
-    request.mockResolvedValue({});
+    const page = new DOMParser().parseFromString(PASSWORD_PAGE_HTML, "text/html");
+    document.body.innerHTML = page.body.innerHTML;
+    form = document.getElementById("change-password-form");
+    currentPassword = document.getElementById("current-password");
+    newPassword = document.getElementById("new-password");
+    confirmPassword = document.getElementById("confirm-password");
+    submitButton = document.getElementById("submit-password-change");
+    status = document.getElementById("password-status");
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+});
+
+it("requires a signed-in account to show the password-change form", async () => {
+    sessionStorage.clear();
+
     await import("../password_reset.js");
-    const form = document.getElementById("complete-reset");
-    document.getElementById("new-password").value = "new-password";
-    document.getElementById("confirm-password").value = "new-password";
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    expect(form.hidden).toBe(true);
+    expect(status.textContent).toBe("Please log in to change your password.");
+    expect(request).not.toHaveBeenCalled();
+});
+
+it("rejects mismatched passwords before sending a request", async () => {
+    await import("../password_reset.js");
+    fillPasswords("different-password");
+
+    submitPasswordChange();
+
+    expect(status.textContent).toBe("The new passwords do not match.");
+    expect(status.dataset.state).toBe("error");
+    expect(confirmPassword.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(confirmPassword);
+    expect(request).not.toHaveBeenCalled();
+    expect(submitButton.disabled).toBe(false);
+});
+
+it("changes the password, stores the replacement token, and clears sensitive fields", async () => {
+    request.mockResolvedValue({ access_token: "replacement-token" });
+    await import("../password_reset.js");
+    fillPasswords();
+    const visibilityButtons = document.querySelectorAll(".password_visibility");
+    for (const button of visibilityButtons) button.click();
+    expect(newPassword.type).toBe("text");
+
+    submitPasswordChange();
+
+    await vi.waitFor(() => expect(status.dataset.state).toBe("success"));
+    expect(request).toHaveBeenCalledExactlyOnceWith("/auth/me/password", {
+        method: "PUT",
+        body: JSON.stringify({
+            current_password: CURRENT_PASSWORD,
+            new_password: NEW_PASSWORD,
+        }),
+    });
+    expect(sessionStorage.getItem("authentication_token")).toBe("replacement-token");
+    expect(status.textContent).toBe("Your password has been changed.");
+    expect(form.hidden).toBe(false);
+    expect(submitButton.disabled).toBe(false);
+    for (const input of [currentPassword, newPassword, confirmPassword]) {
+        expect(input.value).toBe("");
+        expect(input.type).toBe("password");
+    }
+    for (const button of visibilityButtons) {
+        expect(button.getAttribute("aria-pressed")).toBe("false");
+        expect(button.getAttribute("aria-label")).toBe("Show password");
+    }
+});
+
+it("prevents duplicate submissions while a password change is pending", async () => {
+    let resolveRequest;
+    const pendingRequest = new Promise(resolve => { resolveRequest = resolve; });
+    request.mockReturnValue(pendingRequest);
+    await import("../password_reset.js");
+    fillPasswords();
+
+    submitPasswordChange();
+    submitPasswordChange();
+
+    expect(submitButton.disabled).toBe(true);
+    expect(request).toHaveBeenCalledOnce();
+    resolveRequest({ access_token: "replacement-token" });
+    await vi.waitFor(() => expect(submitButton.disabled).toBe(false));
+});
+
+it("clears the mismatch error when corrected passwords are submitted", async () => {
+    request.mockResolvedValue({ access_token: "replacement-token" });
+    await import("../password_reset.js");
+    fillPasswords("different-password");
+    submitPasswordChange();
+
+    confirmPassword.value = NEW_PASSWORD;
+    submitPasswordChange();
+
+    await vi.waitFor(() => expect(status.dataset.state).toBe("success"));
+    expect(confirmPassword.hasAttribute("aria-invalid")).toBe(false);
+    expect(request).toHaveBeenCalledOnce();
+});
+
+it("keeps the form and credentials available for retry after a server failure", async () => {
+    request.mockRejectedValue(new Error("Current password is incorrect"));
+    await import("../password_reset.js");
+    fillPasswords();
+
+    submitPasswordChange();
+
+    await vi.waitFor(() => expect(status.textContent).toBe("Current password is incorrect"));
+    expect(status.dataset.state).toBe("error");
+    expect(form.hidden).toBe(false);
+    expect(submitButton.disabled).toBe(false);
+    expect(newPassword.value).toBe(NEW_PASSWORD);
+    expect(sessionStorage.getItem("authentication_token")).toBe("old-token");
+});
+
+it("asks the user to sign in when the session expires during submission", async () => {
+    request.mockImplementation(async () => {
+        sessionStorage.removeItem("authentication_token");
+        throw new Error("Unauthorized");
+    });
+    await import("../password_reset.js");
+    fillPasswords();
+
+    submitPasswordChange();
 
     await vi.waitFor(() => expect(form.hidden).toBe(true));
-    expect(request).toHaveBeenCalledWith("/auth/password-reset/complete", {
-        method: "POST", body: JSON.stringify({ token: "secret-token", password: "new-password" }),
-    }, false);
-    expect(sessionStorage.getItem("authentication_token")).toBeNull();
-    expect(form.querySelector("#new-password").value).toBe("");
-    expect(document.getElementById("recovery-status").textContent).toContain("log in with your new password");
+    expect(status.textContent).toBe("Your session expired. Please log in to change your password.");
+    expect(submitButton.disabled).toBe(false);
 });
 
-it("keeps the reset form available after a server error", async () => {
-    resetPage("secret-token");
-    request.mockRejectedValue(new Error("Token expired"));
+it.each([null, {}])("reports a missing replacement token without claiming success (%s)", async (result) => {
+    request.mockResolvedValue(result);
     await import("../password_reset.js");
-    const form = document.getElementById("complete-reset");
-    document.getElementById("new-password").value = "new-password";
-    document.getElementById("confirm-password").value = "new-password";
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    fillPasswords();
 
-    await vi.waitFor(() => expect(document.getElementById("recovery-status").textContent).toBe("Token expired"));
-    expect(form.hidden).toBe(false);
-    expect(form.querySelector("button").disabled).toBe(false);
+    submitPasswordChange();
+
+    await vi.waitFor(() => expect(status.dataset.state).toBe("error"));
+    expect(status.textContent).toContain("the session could not be refreshed");
+    expect(sessionStorage.getItem("authentication_token")).toBe("old-token");
+    expect(submitButton.disabled).toBe(false);
+});
+
+it("returns to account settings when the user cancels", async () => {
+    const location = { href: "/reset_password.html" };
+    vi.stubGlobal("window", { location });
+    await import("../password_reset.js");
+
+    document.getElementById("cancel-password-change").click();
+
+    expect(location.href).toBe("/account_settings.html");
+    expect(request).not.toHaveBeenCalled();
 });
