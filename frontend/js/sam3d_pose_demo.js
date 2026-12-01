@@ -158,11 +158,9 @@ function updatePlayButton() {
 
 function tick() {
   if (!state.playing) return;
-  if (video.readyState >= 1 && Number.isFinite(video.duration)) {
-    state.frame = Math.max(0, Math.min(state.frames.length - 1, Math.floor(video.currentTime * state.fps)));
-    drawFrame();
-    state.animationId = requestAnimationFrame(tick);
-  }
+  state.frame = Math.max(0, Math.min(state.frames.length - 1, Math.floor(video.currentTime * state.fps)));
+  drawFrame();
+  state.animationId = requestAnimationFrame(tick);
 }
 
 function setData(data) {
@@ -172,40 +170,60 @@ function setData(data) {
   state.frame = 0;
   state.playing = false;
   cancelAnimationFrame(state.animationId);
-  status.textContent = `Pose sample ready (${state.frames.length} frames). Press Play pose to view it.`;
+  status.textContent = videoReady
+    ? `Pose sample ready (${state.frames.length} frames). Press Play pose to view it.`
+    : `Pose sample ready (${state.frames.length} frames); waiting for the shot video to load.`;
   playButton.disabled = !videoReady;
   updatePlayButton();
   drawFrame();
 }
 
-playButton.addEventListener("click", () => {
-  if (!state.frames.length || video.readyState < 1) return;
-  if (video.paused) {
-    if (video.currentTime >= video.duration - 0.03) video.currentTime = 0;
-    video.play().catch((error) => {
-      status.textContent = `Could not play this shot: ${error.message}`;
-    });
-  } else video.pause();
+playButton.addEventListener("click", async () => {
+  if (!state.frames.length || !videoReady) return;
+  if (state.playing) {
+    state.playing = false;
+    video.pause();
+    cancelAnimationFrame(state.animationId);
+    updatePlayButton();
+    status.textContent = `Pose paused at frame ${state.frame + 1} of ${state.frames.length}.`;
+    return;
+  }
+
+  if (state.frame >= state.frames.length - 1) state.frame = 0;
+  video.pause();
+  video.currentTime = state.frame / state.fps;
+  try {
+    await video.play();
+    state.playing = true;
+    status.textContent = "Playing shot video and pose together.";
+    updatePlayButton();
+    cancelAnimationFrame(state.animationId);
+    state.animationId = requestAnimationFrame(tick);
+  } catch (error) {
+    state.playing = false;
+    updatePlayButton();
+    status.textContent = `Could not start synchronized playback: ${error.message}`;
+  }
 });
 
-video.addEventListener("loadedmetadata", () => {
+function markVideoReady() {
   videoReady = true;
   playButton.disabled = !state.frames.length;
-});
-
-video.addEventListener("play", () => {
-  state.playing = true;
-  updatePlayButton();
-  cancelAnimationFrame(state.animationId);
-  state.animationId = requestAnimationFrame(tick);
-});
-video.addEventListener("pause", () => {
-  state.playing = false;
-  cancelAnimationFrame(state.animationId);
-  updatePlayButton();
+  if (state.frames.length) status.textContent = `Pose sample and shot video ready (${state.frames.length} frames). Press Play pose to start both.`;
+}
+video.addEventListener("canplay", markVideoReady);
+if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) markVideoReady();
+video.addEventListener("error", () => {
+  const code = video.error?.code;
+  const reason = code === 4 ? "unsupported video format" : `video load error${code ? ` ${code}` : ""}`;
+  videoReady = false;
+  playButton.disabled = true;
+  if (state.frames.length) {
+    status.textContent = `Shot video unavailable (${reason}); synchronized playback cannot start.`;
+  }
 });
 video.addEventListener("timeupdate", () => {
-  if (!state.frames.length || !Number.isFinite(video.currentTime)) return;
+  if (!state.playing || !state.frames.length || !Number.isFinite(video.currentTime)) return;
   state.frame = Math.max(0, Math.min(state.frames.length - 1, Math.floor(video.currentTime * state.fps)));
   drawFrame();
 });
@@ -216,8 +234,13 @@ video.addEventListener("seeked", () => {
 });
 video.addEventListener("ended", () => {
   if (!state.frames.length) return;
-  state.frame = Math.min(state.frames.length - 1, Math.floor(video.duration * state.fps));
-  drawFrame();
+  if (state.playing) {
+    video.currentTime = 0;
+    video.play().catch(() => {});
+  } else {
+    state.frame = Math.min(state.frames.length - 1, Math.floor(video.duration * state.fps));
+    drawFrame();
+  }
 });
 
 canvas.addEventListener("pointerdown", (event) => {
