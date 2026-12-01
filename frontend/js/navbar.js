@@ -93,19 +93,19 @@ export function closeSidebar() {
     navigator.vibrate?.(10);
 }
 
-export function goHome() {window.location.href = "/index.html";}
-export function goToGames() {window.location.href = "/games.html";}
-export function goToStartGame() {window.location.href = "/index.html?start_game=1";}
-export function goToBallArsenal() {window.location.href = "/ball_arsenal.html";}
-export function goToCompareBalls() {window.location.href = "/compare_balls.html";}
-export function goToEstablishments() {window.location.href = "/establishments.html";}
-export function goToEvents() {window.location.href = "/events.html";}
-export function goToSessions() {window.location.href = "/sessions.html";}
-export function goToCiclops() {window.location.href = "/onnx-demo.html";}
-export function goToSmartDot() {window.location.href = "/smart_dot.html";}
-export function goToStats() {window.location.href = "/stats.html";}
-export function goToSmartWatch() {window.location.href = "/smart_watch.html";}
-export function goToAccountSettings() {window.location.href = "/account_settings.html";}
+export function goHome() {window.location.href = "./index.html";}
+export function goToGames() {window.location.href = "./games.html";}
+export function goToStartGame() {window.location.href = "./index.html?start_game=1";}
+export function goToBallArsenal() {window.location.href = "./ball_arsenal.html";}
+export function goToCompareBalls() {window.location.href = "./compare_balls.html";}
+export function goToEstablishments() {window.location.href = "./establishments.html";}
+export function goToEvents() {window.location.href = "./events.html";}
+export function goToSessions() {window.location.href = "./sessions.html";}
+export function goToCiclops() {window.location.href = "./onnx-demo.html";}
+export function goToSmartDot() {window.location.href = "./smart_dot.html";}
+export function goToStats() {window.location.href = "./stats.html";}
+export function goToSmartWatch() {window.location.href = "./smart_watch.html";}
+export function goToAccountSettings() {window.location.href = "./account_settings.html";}
 
 function alignPfpDropdownArrow() {
     const dropdown = document.getElementById("pfp-dropdown");
@@ -285,7 +285,7 @@ export function loadNavbar() {
     `;
 
 
-    addPfpToContainer("profile-picture-container", "/icons/default_pfp.png");
+    addPfpToContainer("profile-picture-container", "./icons/default_pfp.png");
     observePfpDropdownLayout();
 
 

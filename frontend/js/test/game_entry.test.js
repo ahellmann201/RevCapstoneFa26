@@ -14,7 +14,7 @@ import { listAll } from "../game_persistence.js";
 beforeEach(() => {
     vi.resetModules(); vi.resetAllMocks(); sessionStorage.clear();
     document.body.innerHTML = readFileSync("frontend/index.html", "utf8");
-    vi.stubGlobal("window", { location: { search: "", href: "/index.html" } });
+    vi.stubGlobal("window", { location: { search: "", href: "./index.html" } });
     for (const dialog of document.querySelectorAll("dialog")) { dialog.showModal = vi.fn(); dialog.close = vi.fn(); }
     const setupDialog = document.querySelector("game-setup-dialog")?.shadowRoot?.querySelector("dialog");
     if (setupDialog) { setupDialog.showModal = vi.fn(); setupDialog.close = vi.fn(); }
@@ -27,7 +27,7 @@ it("offers a choice and continues without replacing existing setup", async () =>
     expect(document.getElementById("resume-game-dialog").showModal).toHaveBeenCalledOnce();
     sessionStorage.setItem("pendingGameSetup", "stale");
     document.getElementById("continue-game-choice").click();
-    expect(window.location.href).toBe("/game.html");
+    expect(window.location.href).toBe("./game.html");
     expect(sessionStorage.getItem("pendingGameSetup")).toBeNull();
 });
 it("preserves the weekly event choice when choosing a new game", async () => {
@@ -39,7 +39,7 @@ it("preserves the weekly event choice when choosing a new game", async () => {
     const setup = document.querySelector("game-setup-dialog").shadowRoot;
     await vi.waitFor(() => expect(setup.querySelector('[name="event"]').value).toBe("7"));
     setup.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }));
-    expect(window.location.href).toBe("/game.html?new=1");
+    expect(window.location.href).toBe("./game.html?new=1");
     expect(JSON.parse(sessionStorage.getItem("pendingGameSetup")).eventId).toBe(7);
 });
 it("starts a new guest game directly when there is nothing to resume", async () => {
@@ -47,5 +47,5 @@ it("starts a new guest game directly when there is nothing to resume", async () 
     const { startGame } = await import("../index.js");
     await startGame();
     expect(document.getElementById("resume-game-dialog").showModal).not.toHaveBeenCalled();
-    expect(window.location.href).toBe("/game.html?new=1");
+    expect(window.location.href).toBe("./game.html?new=1");
 });

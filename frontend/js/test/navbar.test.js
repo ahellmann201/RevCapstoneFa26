@@ -95,7 +95,7 @@ it("keeps desktop navigation accessible and resets the drawer on resize", () => 
 });
 
 it("marks the active page and keeps keyboard focus inside the open mobile drawer", () => {
-    window.history.replaceState(null, "", "/events.html");
+    window.history.replaceState(null, "", "./events.html");
     loadNavbar();
     expect(document.getElementById("events-button").getAttribute("aria-current")).toBe("page");
     openSidebar();
@@ -105,7 +105,7 @@ it("marks the active page and keeps keyboard focus inside the open mobile drawer
 });
 
 it("shows working destinations and marks game screens under Games", () => {
-    window.history.replaceState(null, "", "/game.html");
+    window.history.replaceState(null, "", "./game.html");
     loadNavbar();
     expect(document.getElementById("games-button").getAttribute("aria-current")).toBe("page");
     expect(document.getElementById("start-game-nav-button")).not.toBeNull();

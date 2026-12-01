@@ -90,7 +90,7 @@ function render() {
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.className = "saved-game-link";
-        link.href = `/game.html?game_id=${encodeURIComponent(game.game_id)}`;
+        link.href = `./game.html?game_id=${encodeURIComponent(game.game_id)}`;
         const title = document.createElement("h2");
         title.textContent = game.nickname || `Game #${game.game_id}`;
         if (game.nickname) title.setAttribute("translate", "no");

@@ -654,3 +654,15 @@ The default remains completed games, average, and highest score. Selections are
 stored in the Stats layout entry's optional `metrics` list; existing layouts
 retain their defaults. This requires deploying the updated API, with no SQL
 schema migration. The full statistics page is unchanged.
+
+
+## GitHub Pages frontend
+
+The frontend can be published at https://ahellmann201.github.io/RevCapstoneFa26/.
+In the repository, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. Push the reviewed changes to `main`, or run **Deploy frontend to GitHub Pages** from the Actions tab. The workflow installs dependencies, checks translations, runs frontend tests, builds, and deploys only `dist/`.
+
+The Pages site uses `https://api.revmetrix.io`; GitHub Pages does not run Python, SQL Server, or the Ciclopes API. Rebuild the hosted bowling API after this update so its CORS allowlist includes `https://ahellmann201.github.io` (origins contain no repository path). Keep database passwords and other server secrets on the server. `VITE_` variables are public build settings.
+
+Vite uses relative asset paths, and frontend navigation stays within the repository subdirectory. To preview the built site locally, run `npm run build` then `npm run preview`. Use `npm.cmd` in Windows PowerShell if required.
+
+Ciclopes browser inference is packaged with the frontend. Server-based video upload/analysis still requires a separately deployed HTTPS Ciclopes endpoint and its own CORS configuration; the local `/ciclopes` development proxy does not exist on Pages.

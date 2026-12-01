@@ -131,7 +131,7 @@ function renderDetail(entry, sessionsById) {
     const heading = document.createElement("div");
     const backLink = document.createElement("a");
     backLink.className = "back-to-stats";
-    backLink.href = "/stats.html";
+    backLink.href = "./stats.html";
     backLink.textContent = "← Back to Stats";
     heading.append(backLink);
     const gameTitle = createText("h2", "", game.nickname || `Game #${game.game_number}`);

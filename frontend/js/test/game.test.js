@@ -65,7 +65,7 @@ describe("cached game and Finish flow", () => {
         server.loseShotResponse = false;
         // Keep navigation observable without leaving jsdom's document.
         vi.stubGlobal("window", {
-            location: { href: "/game.html" },
+            location: { href: "./game.html" },
             matchMedia: () => ({ matches: true }),
         });
         HTMLElement.prototype.scrollTo = vi.fn();
@@ -205,7 +205,7 @@ describe("cached game and Finish flow", () => {
         expect(server.rows["/shots"]).toHaveLength(12);
         expect(document.getElementById("next_frame").textContent).toBe("Finish");
         click("next_frame");
-        expect(window.location.href).toBe("/index.html");
+        expect(window.location.href).toBe("./index.html");
     });
 
     it("uploads guest progress after login before finishing", async () => {
@@ -215,7 +215,7 @@ describe("cached game and Finish flow", () => {
         click("finish_login");
         sessionStorage.setItem("authentication_token", "token");
         await loadGame();
-        await vi.waitFor(() => expect(window.location.href).toBe("/index.html"));
+        await vi.waitFor(() => expect(window.location.href).toBe("./index.html"));
         expect(server.rows["/shots"]).toHaveLength(20);
     });
     it("swipes to confirm a shot, reviews history, and returns without duplicating it", async () => {

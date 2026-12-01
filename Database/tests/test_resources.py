@@ -179,7 +179,7 @@ def test_session_time_normalized_to_utc(modules):
     assert payload.date_time.isoformat() == "2026-10-27T16:00:00"
 
 
-@pytest.mark.parametrize("origin,allowed", [("http://localhost:5173", True), ("http://10.1.2.3:5173", True), ("https://example.com", False)])
+@pytest.mark.parametrize("origin,allowed", [("http://localhost:5173", True), ("http://10.1.2.3:5173", True), ("https://example.com", False), ("https://ahellmann201.github.io", True), ("https://other.github.io", False)])
 def test_cors(client, origin, allowed):
     response = client.options("/health", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
     assert (response.headers.get("access-control-allow-origin") == origin) == allowed

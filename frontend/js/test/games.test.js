@@ -22,7 +22,7 @@ it("offers guest play without requesting another account's games", async () => {
     await import("../games.js");
     expect(listAll).not.toHaveBeenCalled();
     expect(document.getElementById("games-status").textContent).toContain("Log in");
-    expect(document.querySelector(".start-game-link").getAttribute("href")).toBe("/index.html?start_game=1");
+    expect(document.querySelector(".start-game-link").getAttribute("href")).toBe("./index.html?start_game=1");
 });
 it("lists saved games, including unassigned games, and filters without changing ids", async () => {
     getAuthToken.mockReturnValue("token");
@@ -33,12 +33,12 @@ it("lists saved games, including unassigned games, and filters without changing 
     })[path]);
     await import("../games.js");
     await vi.waitFor(() => expect(document.querySelectorAll(".saved-game-link")).toHaveLength(2));
-    expect(document.querySelector(".saved-game-link").getAttribute("href")).toBe("/game.html?game_id=8");
+    expect(document.querySelector(".saved-game-link").getAttribute("href")).toBe("./game.html?game_id=8");
     const search = document.getElementById("game-search");
     search.value = "Thursday";
     search.dispatchEvent(new Event("input"));
     expect(document.querySelectorAll(".saved-game-link")).toHaveLength(1);
-    expect(document.querySelector(".saved-game-link").getAttribute("href")).toBe("/game.html?game_id=3");
+    expect(document.querySelector(".saved-game-link").getAttribute("href")).toBe("./game.html?game_id=3");
 });
 it("shows load failures without pretending the account has no games", async () => {
     getAuthToken.mockReturnValue("token");

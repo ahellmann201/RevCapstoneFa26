@@ -268,7 +268,7 @@ class BallListItem extends HTMLElement {
             this.innerHTML = `
                 <div class="ball_list_item_header">
                     <div class="ball_image_container" style="background-color: transparent; display: inline-block;">
-                        <img src="/icons/ball.png" class="ball_image" style="display: block; mix-blend-mode: multiply">
+                        <img src="./icons/ball.png" class="ball_image" style="display: block; mix-blend-mode: multiply">
                     </div>
                     <textarea class="ball_name" rows="1" wrap="soft" aria-label="Ball name" placeholder="Ball name"></textarea>
                     <button class="ball_expand_button" type="button" aria-expanded="false">Expand</button>

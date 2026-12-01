@@ -87,7 +87,7 @@ document.getElementById("schedule-event-button").addEventListener("click", sched
 document.getElementById("start-game-button").addEventListener("click", () => { void startGame(); });
 
 export function scheduleEvent() {
-    window.location.href = "/events.html"
+    window.location.href = "./events.html"
 }
 
 const gameSetupDialog = document.querySelector("game-setup-dialog");
@@ -99,7 +99,7 @@ gameSetupDialog.addEventListener("game-setup-submit", ({ detail }) => {
         sessionEventId: detail.sessionEventId,
         gameNumber: detail.gameNumber,
     }));
-    window.location.href = forceNewGame || requestedNewGame || weeklyGame ? "/game.html?new=1" : "/game.html";
+    window.location.href = forceNewGame || requestedNewGame || weeklyGame ? "./game.html?new=1" : "./game.html";
 });
 
 export async function startGame(selectedEventId = null, startNew = false) {
@@ -114,7 +114,7 @@ export async function startGame(selectedEventId = null, startNew = false) {
     weeklyGame = selectedEventId !== null;
     if (!getAuthToken()) {
         sessionStorage.removeItem("pendingGameSetup");
-        window.location.href = forceNewGame || requestedNewGame ? "/game.html?new=1" : "/game.html";
+        window.location.href = forceNewGame || requestedNewGame ? "./game.html?new=1" : "./game.html";
         return;
     }
     await gameSetupDialog.showSetup({ eventId: selectedEventId });
@@ -123,7 +123,7 @@ export async function startGame(selectedEventId = null, startNew = false) {
 document.getElementById("continue-game-choice").addEventListener("click", () => {
     sessionStorage.removeItem("pendingGameSetup");
     document.getElementById("resume-game-dialog").close();
-    window.location.href = "/game.html";
+    window.location.href = "./game.html";
 });
 document.getElementById("new-game-choice").addEventListener("click", () => {
     document.getElementById("resume-game-dialog").close();

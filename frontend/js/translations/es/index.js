@@ -9,7 +9,10 @@ import events from "./events.js";
 import statistics from "./statistics.js";
 import navigation from "./navigation.js";
 
+import analysis from "./analysis.js";
+
 export default {
+    ...analysis,
     ...games,
     ...ciclopes,
     ...account,

@@ -53,9 +53,9 @@ it("adds an optional page shortcut and persists it without changing defaults", (
     const add = [...document.querySelectorAll("#home-module-options button")].find((button) => button.textContent.startsWith("Ball Arsenal"));
     expect(add.disabled).toBe(false); add.click();
     document.querySelector('[data-action="save"]').click();
-    const link = document.querySelector('.home-shortcut[href="/ball_arsenal.html"]');
+    const link = document.querySelector('.home-shortcut[href="./ball_arsenal.html"]');
     expect(link.hidden).toBe(false);
-    expect(document.querySelector('.home-shortcut[href="/stats.html"]').hidden).toBe(true);
+    expect(document.querySelector('.home-shortcut[href="./stats.html"]').hidden).toBe(true);
     expect(JSON.parse(localStorage.getItem("revmetrix:home-layout:v1:guest"))).toHaveLength(4);
 });
 
@@ -66,7 +66,7 @@ it("loads the account layout from the server even on a different browser", async
     initHomeLayout();
     await vi.waitFor(() => expect(document.querySelector('[data-action="save"]').disabled).toBe(false));
     expect(document.querySelectorAll(".home-edit-module")).toHaveLength(1);
-    expect(document.querySelector('.home-shortcut[href="/stats.html"]').hidden).toBe(false);
+    expect(document.querySelector('.home-shortcut[href="./stats.html"]').hidden).toBe(false);
     expect(document.getElementById("start-game-button").hidden).toBe(true);
     expect(request).toHaveBeenCalledWith("/auth/me/home-layout");
 });
@@ -158,13 +158,13 @@ it("saves and restores a widget's chosen size", () => {
     initHomeLayout();
     document.querySelector('[data-resize-home="stats"]').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     document.querySelector('[data-action="save"]').click();
-    expect(document.querySelector('.home-shortcut[href="/stats.html"]').classList.contains("home-widget-large")).toBe(true);
+    expect(document.querySelector('.home-shortcut[href="./stats.html"]').classList.contains("home-widget-large")).toBe(true);
     const saved = JSON.parse(localStorage.getItem("revmetrix:home-layout:v1:guest"));
     expect(saved[0].size).toBe("large");
     document.body.innerHTML = readFileSync("frontend/index.html", "utf8");
     window.location.search = "";
     initHomeLayout();
-    expect(document.querySelector('.home-shortcut[href="/stats.html"]').dataset.widgetSize).toBe("large");
+    expect(document.querySelector('.home-shortcut[href="./stats.html"]').dataset.widgetSize).toBe("large");
 });
 
 

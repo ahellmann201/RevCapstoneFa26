@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 const rootPath = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 
 export default defineConfig({
+    // Relative assets support GitHub Pages project URLs and native builds.
+    base: "./",
     root: rootPath("./frontend/"),
     server: {
         host: "0.0.0.0", port: Number(process.env.VITE_PORT || 5173), strictPort: true,

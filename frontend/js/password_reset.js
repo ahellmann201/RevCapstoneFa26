@@ -26,7 +26,7 @@ function hidePasswords() {
 }
 
 document.querySelector("#cancel-password-change").addEventListener("click", () => {
-    window.location.href = "/account_settings.html";
+    window.location.href = "./account_settings.html";
 });
 
 if (!getAuthToken()) {

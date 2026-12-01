@@ -181,12 +181,12 @@ async function finishGame() {
     gameState.finishRequested = false;
     cacheGameProgress();
     setActiveGameId(null);
-    window.location.href = "/index.html";
+    window.location.href = "./index.html";
 }
 
 document.getElementById("stay_signed_out").addEventListener("click", () => {
     removeGame(gameId);
-    window.location.href = "/index.html";
+    window.location.href = "./index.html";
 });
 
 for (const type of ["login", "signup"]) {

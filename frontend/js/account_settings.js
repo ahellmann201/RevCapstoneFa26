@@ -46,7 +46,7 @@ setShowFullDisplayName();
 
 export async function loadAccountInfoToFields() {
     const pfpFieldPictureContainer = document.getElementById("pfp-field-picture-container");
-    addPfpToContainer("pfp-field-picture-container", "/icons/default_pfp.png");
+    addPfpToContainer("pfp-field-picture-container", "./icons/default_pfp.png");
 
     const username = await Database.getCachedUsername();
     const usernameField = document.getElementById("username-field");

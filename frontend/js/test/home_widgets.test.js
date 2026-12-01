@@ -4,14 +4,14 @@ vi.mock("../game_persistence.js", () => ({ listAll: vi.fn() }));
 import { request } from "../database.js";
 import { listAll } from "../game_persistence.js";
 import { renderHomeWidget } from "../home_widgets.js";
-beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear(); document.body.innerHTML = '<a href="/stats.html"></a>'; });
+beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear(); document.body.innerHTML = '<a href="./stats.html"></a>'; });
 it("shows genuine statistics and keeps the full-page link", async () => {
     sessionStorage.setItem("authentication_token", "token");
     request.mockResolvedValue({ completed_games: 4, average_score: 180.5, highest_score: 220 });
     const node = document.querySelector("a"); renderHomeWidget(node, "stats", true);
     await vi.waitFor(() => expect(node.textContent).toContain("220"));
     expect(node.querySelectorAll(".home-widget-metric")).toHaveLength(3);
-    expect(node.getAttribute("href")).toBe("/stats.html");
+    expect(node.getAttribute("href")).toBe("./stats.html");
     renderHomeWidget(node, "stats", true);
     expect(request).toHaveBeenCalledOnce();
 });

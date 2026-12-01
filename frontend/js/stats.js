@@ -96,7 +96,7 @@ function renderGames() {
 
         const link = document.createElement("a");
         link.className = "recent-game-link";
-        link.href = `/game_info.html?game_id=${encodeURIComponent(game.game_id)}`;
+        link.href = `./game_info.html?game_id=${encodeURIComponent(game.game_id)}`;
         link.setAttribute("aria-label", `View game played ${formatDate(game.played_at)}, score ${game.score}`);
 
         const date = document.createElement("time");

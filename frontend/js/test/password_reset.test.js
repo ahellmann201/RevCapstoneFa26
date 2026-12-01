@@ -179,12 +179,12 @@ it.each([null, {}])("reports a missing replacement token without claiming succes
 });
 
 it("returns to account settings when the user cancels", async () => {
-    const location = { href: "/reset_password.html" };
+    const location = { href: "./reset_password.html" };
     vi.stubGlobal("window", { location });
     await import("../password_reset.js");
 
     document.getElementById("cancel-password-change").click();
 
-    expect(location.href).toBe("/account_settings.html");
+    expect(location.href).toBe("./account_settings.html");
     expect(request).not.toHaveBeenCalled();
 });
