@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { CiclopesLaneAnalysis } from "@revmetrix/ciclopes-lane-analysis";
-import { submitFrameResultsToCiclopes, uploadVideoToCiclopes } from "./ciclopes_api_client.js";
+import { submitFrameResultsToCiclopes } from "./ciclopes_api_client.js";
 import { loadNavbar } from "./navbar.js";
 import { analyzeCanvas, applyWebLaneCorrection, initializeWebInference } from "./web_lane_inference.js";
 
@@ -13,20 +13,48 @@ const technicalOutput = document.getElementById("technical-result");
 const fileInput = document.getElementById("image-file");
 const manualButton = document.getElementById("manual");
 const correctButton = document.getElementById("correct");
+const laneResetButton = document.getElementById("lane-reset");
+const ballResetButton = document.getElementById("ball-reset");
 const candidateSelect = document.getElementById("candidate");
-const preview = document.getElementById("preview");
-const frameCanvas = document.getElementById("frame");
-const overlayCanvas = document.getElementById("overlay");
+const lanePreview = document.getElementById("lane-preview");
+const ballPreview = document.getElementById("ball-preview");
+const previewLayers = [
+  {
+    preview: lanePreview,
+    frameCanvas: document.getElementById("lane-frame"),
+    overlayCanvas: document.getElementById("lane-overlay"),
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    controls: {
+      in: document.getElementById("lane-zoom-in"),
+      out: document.getElementById("lane-zoom-out"),
+      reset: document.getElementById("lane-zoom-reset"),
+      level: document.getElementById("lane-zoom-level"),
+    },
+  },
+  {
+    preview: ballPreview,
+    frameCanvas: document.getElementById("ball-frame"),
+    overlayCanvas: document.getElementById("ball-overlay"),
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    controls: {
+      in: document.getElementById("ball-zoom-in"),
+      out: document.getElementById("ball-zoom-out"),
+      reset: document.getElementById("ball-zoom-reset"),
+      level: document.getElementById("ball-zoom-level"),
+    },
+  },
+];
 const imageName = document.getElementById("image-name");
 const videoInput = document.getElementById("video-file");
 const videoName = document.getElementById("video-name");
-const ciclopesApiBaseInput = document.getElementById("ciclopes-api-base");
 const uploadStatus = document.getElementById("upload-status");
 const uploadResult = document.getElementById("upload-result");
 const analysisResult = document.getElementById("ciclopes-analysis-result");
 const analysisSummary = document.getElementById("analysis-summary");
-const exportShowcaseButton = document.getElementById("export-showcase");
-const showcaseStatus = document.getElementById("showcase-status");
 const lanePathVisual = document.getElementById("lane-path-visual");
 const sendCiclopesAnalysisButton = document.getElementById("send-ciclopes-analysis");
 const recordStartButton = document.getElementById("record-start");
@@ -34,29 +62,98 @@ const recordStopButton = document.getElementById("record-stop");
 const recordStatus = document.getElementById("record-status");
 const cameraPreview = document.getElementById("camera-preview");
 const videoPreview = document.getElementById("video-preview");
+const sourceVideo = document.createElement("video");
+sourceVideo.muted = true;
+sourceVideo.playsInline = true;
+const trackingPreviewPanel = document.getElementById("tracking-preview-panel");
+const generateTrackingVideoButton = document.getElementById("generate-tracking-video");
+const trackingVideoStatus = document.getElementById("tracking-video-status");
+const downloadTrackingVideo = document.getElementById("download-tracking-video");
 const videoFrameReview = document.getElementById("video-frame-review");
-const framePicker = document.getElementById("frame-picker");
 const frameCount = document.getElementById("frame-count");
 const frameList = document.getElementById("frame-list");
 const frameProcessingStatus = document.getElementById("frame-processing-status");
-const frameReviewStatus = document.getElementById("frame-review-status");
+const laneSelectionPanel = document.getElementById("lane-selection-panel");
+const laneSelectionOptions = document.getElementById("lane-selection-options");
 const ballSeedDrawButton = document.getElementById("ball-seed-draw");
 const ballSeedApplyButton = document.getElementById("ball-seed-apply");
 const ballSeedStatus = document.getElementById("ball-seed-status");
-const frameContext = frameCanvas.getContext("2d");
-const overlayContext = overlayCanvas.getContext("2d");
+const frameStepperControls = [
+  {
+    previous: document.getElementById("lane-frame-prev"),
+    next: document.getElementById("lane-frame-next"),
+    position: document.getElementById("lane-frame-position"),
+  },
+  {
+    previous: document.getElementById("ball-frame-prev"),
+    next: document.getElementById("ball-frame-next"),
+    position: document.getElementById("ball-frame-position"),
+  },
+];
+previewLayers.forEach((layer) => {
+  layer.frameContext = layer.frameCanvas.getContext("2d");
+  layer.overlayContext = layer.overlayCanvas.getContext("2d");
+});
+
+function clampLayerPan(layer) {
+  const width = layer.frameCanvas.clientWidth || layer.frameCanvas.width;
+  const height = layer.frameCanvas.clientHeight || layer.frameCanvas.height;
+  const maxX = (width * (layer.zoom - 1)) / 2;
+  const maxY = (height * (layer.zoom - 1)) / 2;
+  layer.panX = Math.min(maxX, Math.max(-maxX, layer.panX));
+  layer.panY = Math.min(maxY, Math.max(-maxY, layer.panY));
+}
+
+function updateLayerZoom(layer) {
+  clampLayerPan(layer);
+  const transform = `translate(${layer.panX}px, ${layer.panY}px) scale(${layer.zoom})`;
+  layer.frameCanvas.style.transform = transform;
+  layer.overlayCanvas.style.transform = transform;
+  layer.preview.classList.toggle("is-zoomed", layer.zoom > 1);
+  layer.controls.level.value = `${Math.round(layer.zoom * 100)}%`;
+  layer.controls.level.textContent = `${Math.round(layer.zoom * 100)}%`;
+  const hasFrame = Boolean(frameDimensions);
+  layer.controls.in.disabled = !hasFrame || layer.zoom >= 3;
+  layer.controls.out.disabled = !hasFrame || layer.zoom <= 1;
+  layer.controls.reset.disabled = !hasFrame || (layer.zoom <= 1 && layer.panX === 0 && layer.panY === 0);
+}
+
+previewLayers.forEach((layer) => {
+  layer.controls.in.addEventListener("click", () => {
+    layer.zoom = Math.min(3, Math.round((layer.zoom + 0.25) * 100) / 100);
+    updateLayerZoom(layer);
+  });
+  layer.controls.out.addEventListener("click", () => {
+    layer.zoom = Math.max(1, Math.round((layer.zoom - 0.25) * 100) / 100);
+    updateLayerZoom(layer);
+  });
+  layer.controls.reset.addEventListener("click", () => {
+    layer.zoom = 1;
+    layer.panX = 0;
+    layer.panY = 0;
+    updateLayerZoom(layer);
+  });
+});
 const inferenceCanvas = document.createElement("canvas");
 const inferenceContext = inferenceCanvas.getContext("2d", { willReadFrequently: true });
 const TARGET_ONNX_BUDGET_MS = 10_000;
 const MIN_ONNX_OBSERVATIONS_PER_SECOND = 2;
 const MAX_INFERENCE_STRIDE = 6;
 const forceLegacy60Benchmark = new URLSearchParams(window.location.search).get("benchmark") === "legacy60";
+// Pad each side of the detected pin end. Set to 0 to disable; a small ratio
+// adds clearance beyond the far lane edges without moving the near corners.
+const DETECTED_LANE_FAR_END_PADDING_RATIO = 0.04;
+const LANE_POLYGON_NMS_IOU = 0.68;
+const MIN_LANE_AREA_RATIO = 0.018;
+const MIN_LANE_VERTICAL_SPAN = 0.2;
 
 let frameDimensions = null;
 let laneCorners = null;
 let result = null;
 let draggedCorner = -1;
+let activePan = null;
 let ballSeedMode = false;
+let ballTrackingApplied = false;
 let ballDrawStart = null;
 let ballBoxDraft = null;
 let canRunInference = false;
@@ -71,12 +168,60 @@ let videoProcessingInProgress = false;
 let ballReprocessPending = false;
 let activeInferenceStride = 2;
 let startingBallSeed = null;
+let ballTrackingInProgress = false;
+let trackingVideoGenerationInProgress = false;
 let recorder = null;
 let cameraStream = null;
 let recordingChunks = [];
 let currentVideoUrl = null;
 let uploadedVideoKey = null;
 let pendingStillInference = false;
+let videoFrameBaseline = null;
+let lockedLaneBaseline = null;
+let laneAnchorFrameBaseline = -1;
+let stillLaneBaseline = null;
+let showcaseExportReady = false;
+let generatedTrackingVideoUrl = null;
+
+function updateTrackingVideoButton() {
+  generateTrackingVideoButton.disabled = !currentVideoUrl || !videoFrames.some((frame) => !frame.processing && frame.result)
+    || videoProcessingInProgress || ballTrackingInProgress || ballSeedMode
+    || (startingBallSeed && !ballTrackingApplied) || trackingVideoGenerationInProgress;
+}
+
+function discardGeneratedTrackingVideo() {
+  if (generatedTrackingVideoUrl) URL.revokeObjectURL(generatedTrackingVideoUrl);
+  generatedTrackingVideoUrl = null;
+  videoPreview.pause();
+  videoPreview.removeAttribute("src");
+  videoPreview.load();
+  downloadTrackingVideo.removeAttribute("href");
+  downloadTrackingVideo.hidden = true;
+  trackingPreviewPanel.hidden = true;
+  generateTrackingVideoButton.textContent = "Generate Tracking Preview";
+  updateTrackingVideoButton();
+}
+
+function invalidateGeneratedTrackingVideo() {
+  if (!generatedTrackingVideoUrl) return;
+  discardGeneratedTrackingVideo();
+  trackingVideoStatus.textContent = "Tracking changed. Generate a new preview to include the updates.";
+}
+
+function updateBallSeedActions() {
+  const hasSeed = Boolean(startingBallSeed);
+  const canDrawNewSeed = !hasSeed || ballTrackingApplied;
+  const canApplySeed = hasSeed && !ballTrackingApplied;
+  ballSeedDrawButton.hidden = ballSeedMode || !canDrawNewSeed;
+  ballSeedApplyButton.hidden = !ballSeedMode && !canApplySeed;
+  ballSeedDrawButton.textContent = "Draw Ball Bounding Box";
+  ballSeedApplyButton.textContent = ballSeedMode
+    ? "Stop Drawing and Apply Box"
+    : "Apply Box and Track Video";
+  ballSeedDrawButton.disabled = selectedVideoFrame < 0 || videoProcessingInProgress || ballTrackingInProgress;
+  ballSeedApplyButton.disabled = videoProcessingInProgress || ballTrackingInProgress || (!hasSeed && !ballSeedMode);
+  updateTrackingVideoButton();
+}
 
 function renderLanePath(analysis) {
   lanePathVisual.replaceChildren();
@@ -161,12 +306,6 @@ function renderLanePath(analysis) {
     add("circle", { cx: first.x, cy: first.y, r: 5, fill: "#45d6a1", stroke: "#07382d", "stroke-width": 2 });
     if (coordinates.length > 1) {
       add("circle", { cx: last.x, cy: last.y, r: 6, fill: "#ff704f", stroke: "#4a1c14", "stroke-width": 2 });
-      add("text", {
-        x: Math.min(laneX + laneWidth - 4, Math.max(laneX + 4, last.x)),
-        y: Math.max(laneY + laneHeight + 18, last.y - 10),
-        "text-anchor": last.x > laneX + laneWidth - 36 ? "end" : "start",
-        fill: "#7a2516", "font-size": 10, "font-weight": 800,
-      }, "LAST DETECTED");
     }
   }
 
@@ -181,12 +320,19 @@ function renderLanePath(analysis) {
 
 function renderAnalysisSummary(analysis, submittedFrameCount) {
   analysisSummary.replaceChildren();
+  const summaryList = document.createElement("ul");
+  summaryList.className = "analysis-summary-list";
+  analysisSummary.append(summaryList);
   renderLanePath(analysis);
-  const addParagraph = (text, className = "") => {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = text;
-    if (className) paragraph.className = className;
-    analysisSummary.append(paragraph);
+  const addMetric = (label, value, className = "") => {
+    const item = document.createElement("li");
+    const key = document.createElement("strong");
+    key.textContent = `${label}:`;
+    const data = document.createElement("span");
+    data.textContent = String(value);
+    item.append(key, data);
+    if (className) item.className = className;
+    summaryList.append(item);
   };
 
   const points = Array.isArray(analysis.ball_points) ? analysis.ball_points : [];
@@ -201,16 +347,14 @@ function renderAnalysisSummary(analysis, submittedFrameCount) {
   const predictedCount = Number(health.frames_with_predicted_ball ?? 0);
   const manualCount = points.filter((point) => point.source === "manual").length;
   const measuredCount = Math.max(0, detectedCount - predictedCount - manualCount);
-  addParagraph(
-    points.length
-      ? `Ciclopes used ${manualCount ? "the user-set starting position, " : ""}${measuredCount} detected ball positions and ${predictedCount} estimated positions across ${submittedFrameCount} reviewed frames.`
-      : Number(health.frames_with_ball_before_contact) > 0
-        ? `The ball appeared in ${health.frames_with_ball_before_contact} frames before lane contact could be confirmed. Ciclopes needs two consecutive ONNX detections with the ball on the lane before it reports speed.`
-        : `Ciclopes could not confirm the ball on the lane in the ${submittedFrameCount} reviewed frames. Try correcting the lane outline or reviewing frames where the ball is visible.`,
-  );
-  if (Number.isFinite(Number(health.ball_contact_timestamp_s))) {
-    addParagraph(`Speed tracking starts at about ${Number(health.ball_contact_timestamp_s).toFixed(2)} seconds, when the ball was confirmed on the lane.`);
-  }
+  addMetric("Reviewed frames", submittedFrameCount);
+  addMetric("Detected ball positions", measuredCount);
+  addMetric("Estimated ball positions", predictedCount);
+  if (manualCount) addMetric("User-set starting positions", manualCount);
+  addMetric("Ball before lane contact", Number(health.frames_with_ball_before_contact ?? 0));
+  addMetric("Lane contact", Number.isFinite(Number(health.ball_contact_timestamp_s))
+    ? `${Number(health.ball_contact_timestamp_s).toFixed(2)} s`
+    : "Not confirmed");
 
   const quarters = (analysis.kinematics_table ?? [])
     .filter((row) => Number(row.sample_count) > 0 && Number.isFinite(Number(row.mean_speed_mps)))
@@ -219,17 +363,19 @@ function renderAnalysisSummary(analysis, submittedFrameCount) {
     const mph = (mps) => `${(Number(mps) * 2.23694).toFixed(1)} mph`;
     const sampleWeight = quarters.reduce((sum, row) => sum + Number(row.sample_count), 0);
     const weightedMps = quarters.reduce((sum, row) => sum + Number(row.mean_speed_mps) * Number(row.sample_count), 0) / sampleWeight;
-    addParagraph(`Estimated average lane speed: ${mph(weightedMps)} across ${sampleWeight} measured intervals.`);
+    addMetric("Average speed", mph(weightedMps));
+    addMetric("Measured intervals", sampleWeight);
   } else {
-    addParagraph("There were not enough ball positions to estimate speed. More clear frames of the ball in motion may help.");
+    addMetric("Average speed", "Unavailable");
+    addMetric("Measured intervals", 0);
   }
 
   if (movedLaneFallbackFrames > 0) {
-    addParagraph(`Camera movement was detected on ${movedLaneFallbackFrames} samples, but no matching lane was found on those frames. The previous lane outline was kept; speed and path estimates may be less accurate there.`, "analysis-note");
+    addMetric("Lane reacquisitions missed", movedLaneFallbackFrames);
   } else if (matchedMovingLaneFrames > 0) {
-    addParagraph(`Camera movement was detected on ${matchedMovingLaneFrames} samples, and the lane was updated from matching detections.`);
+    addMetric("Lane reacquisitions", matchedMovingLaneFrames);
   } else if (sharedLaneOverride && fallbackLaneFrames > 0) {
-    addParagraph("The lane outline you corrected was used across the reviewed frames. No significant camera movement was detected, so Ciclopes kept that lane reference.");
+    addMetric("Lane reference", "User corrected");
   }
 
   if (points.length >= 2) {
@@ -238,17 +384,13 @@ function renderAnalysisSummary(analysis, submittedFrameCount) {
     const lateralFeet = (Number(last.x) - Number(first.x)) * 3.28084;
     const lateralMagnitude = Math.abs(lateralFeet);
     if (Number.isFinite(lateralFeet) && lateralMagnitude >= 0.3) {
-      addParagraph(`Across the reviewed frames, the detected path moved about ${lateralMagnitude.toFixed(1)} ft toward the ${lateralFeet > 0 ? "right" : "left"} side of the lane.`);
+      addMetric("Path shift", `${lateralMagnitude.toFixed(1)} ft ${lateralFeet > 0 ? "right" : "left"}`);
     } else if (Number.isFinite(lateralFeet)) {
-      addParagraph("Across the reviewed frames, the detected path stayed close to the same side-to-side position.");
+      addMetric("Path shift", "Stable");
     }
-    const outOfLane = points.some((point) => Number(point.x) < 0 || Number(point.x) > 1.0541 || Number(point.y) < 0 || Number(point.y) > 18.288);
-    if (outOfLane) {
-      addParagraph("Some plotted positions fall outside the lane dimensions. Check the orange lane outline; an inaccurate outline can distort speed and path measurements.", "analysis-note");
-    }
+    const outOfLaneCount = points.filter((point) => Number(point.x) < 0 || Number(point.x) > 1.0541 || Number(point.y) < 0 || Number(point.y) > 18.288).length;
+    addMetric("Out-of-lane positions", outOfLaneCount);
   }
-
-  addParagraph("These are estimates from sampled video frames. Speed begins after lane contact is confirmed by detections; short predicted gaps may contribute between measured positions. Sparse samples and camera movement can make the result imprecise. The path shift describes movement across the lane; it does not measure ball spin.", "analysis-note");
 }
 
 function delay(milliseconds) {
@@ -288,11 +430,17 @@ async function renderShowcaseVideo() {
     ? candidates
     : Array.from({ length: maxSlides }, (_, index) => candidates[Math.round(index * (candidates.length - 1) / (maxSlides - 1))]);
   const stream = canvas.captureStream(30);
-  const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+  const mimeType = [
+    "video/mp4;codecs=avc1.42E01E",
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm",
+  ]
     .find((type) => MediaRecorder.isTypeSupported(type));
   if (!mimeType) {
     stream.getTracks().forEach((track) => track.stop());
-    throw new Error("This browser does not support WebM video export.");
+    throw new Error("This browser does not support MP4 or WebM video export.");
   }
 
   const chunks = [];
@@ -383,8 +531,8 @@ async function renderShowcaseVideo() {
     context.fillStyle = "#f5f7f7";
     context.font = "23px system-ui, sans-serif";
     let y = 190;
-    for (const paragraph of analysisSummary.querySelectorAll("p")) {
-      y = wrapCanvasText(context, paragraph.textContent, 92, y, 1090, 33) + 13;
+    for (const item of analysisSummary.querySelectorAll("li")) {
+      y = wrapCanvasText(context, `• ${item.textContent}`, 92, y, 1090, 33) + 13;
       if (y > 620) break;
     }
     await delay(5000);
@@ -399,12 +547,123 @@ async function renderShowcaseVideo() {
   }
 }
 
+window.exportCiclopesShowcaseVideo = async function exportCiclopesShowcaseVideo() {
+  if (!showcaseExportReady) {
+    throw new Error("Run Ciclopes analysis after the latest video or lane changes before exporting.");
+  }
+  const blob = await renderShowcaseVideo();
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+    link.download = `ciclopes-shot-showcase.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+  return blob;
+};
+
 const localDevelopmentHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-ciclopesApiBaseInput.value = import.meta.env.VITE_CICLOPES_API_BASE
+let ciclopesApiBaseUrl = import.meta.env.VITE_CICLOPES_API_BASE
   || (localDevelopmentHost ? `${window.location.origin}/ciclopes` : "");
+
+function canSubmitFrameResults() {
+  return Boolean(uploadedVideoKey && ciclopesApiBaseUrl && videoFrames.some((frame) => !frame.error && frame.result));
+}
+
+function updateAnalyzeButton() {
+  sendCiclopesAnalysisButton.disabled = !canSubmitFrameResults();
+}
+
+window.printCiclopesApiUrl = function printCiclopesApiUrl() {
+  console.log(`Ciclopes API URL: ${ciclopesApiBaseUrl || "(not configured)"}`);
+  return ciclopesApiBaseUrl;
+};
+
+window.setCiclopesApiUrl = function setCiclopesApiUrl(url) {
+  if (typeof url !== "string") throw new TypeError("Ciclopes API URL must be a string.");
+  ciclopesApiBaseUrl = url.trim().replace(/\/+$/, "");
+  updateAnalyzeButton();
+  console.info(`Ciclopes API URL set to ${ciclopesApiBaseUrl || "(not configured)"}`);
+  return ciclopesApiBaseUrl;
+};
 
 function setStatus(message) {
   status.textContent = message;
+}
+
+function copyData(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+function snapshotFrameBaseline(frame) {
+  return {
+    corners: copyData(frame.corners),
+    laneSource: frame.laneSource,
+    laneOverride: Boolean(frame.laneOverride),
+    correction: copyData(frame.correction),
+    candidates: copyData(frame.result?.candidates ?? []),
+    balls: copyData(frame.result?.balls ?? []),
+    tracked: Boolean(frame.tracked),
+    trackingSource: frame.result?.health?.trackingSource,
+    cameraMotion: copyData(frame.cameraMotion),
+  };
+}
+
+function captureVideoBaseline() {
+  videoFrameBaseline = videoFrames.map((frame) => frame.originalBaseline ?? snapshotFrameBaseline(frame));
+  lockedLaneBaseline = copyData(lockedLane);
+  laneAnchorFrameBaseline = laneAnchorFrame;
+  laneResetButton.disabled = false;
+  ballResetButton.disabled = false;
+}
+
+function drawTrackingAnnotations(context, width, height, timeSeconds, frames = videoFrames, seed = startingBallSeed) {
+  if (!frames.length) return;
+  const frame = frames.reduce((closest, item) =>
+    Math.abs(item.timeSeconds - timeSeconds) < Math.abs(closest.timeSeconds - timeSeconds) ? item : closest, frames[0]);
+  const corners = frame.corners ?? frame.result?.candidates?.[0]?.corners;
+  context.save();
+  if (corners?.length === 4) {
+    context.beginPath();
+    corners.forEach((point, index) => {
+      const x = point.x * width;
+      const y = point.y * height;
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.closePath();
+    context.lineWidth = Math.max(3, width / 240);
+    context.strokeStyle = "#f07800";
+    context.fillStyle = "rgba(240, 120, 0, .08)";
+    context.fill();
+    context.stroke();
+  }
+
+  const balls = [...(frame.result?.balls ?? [])];
+  const seedFrame = seed && frames[seed.frameIndex];
+  if (seed && frame === seedFrame && !balls.some((ball) => ball.source === "manual")) {
+    balls.push({ source: "manual", confidence: 1, box: seed.box });
+  }
+  for (const ball of balls) {
+    if (!ball.box) continue;
+    const [left, top, right, bottom] = ball.box;
+    const confidence = Number.isFinite(Number(ball.confidence)) ? Math.min(1, Math.max(0, Number(ball.confidence))) : 0;
+    context.lineWidth = Math.max(3, width / 300);
+    context.strokeStyle = ball.source === "detected" ? "#38c889" : ball.source === "manual" ? "#ff4f86" : "#f3c84b";
+    context.globalAlpha = Math.max(0.45, confidence);
+    context.setLineDash(ball.source === "predicted" ? [Math.max(6, width / 120), Math.max(4, width / 200)] : []);
+    context.strokeRect(left * width, top * height, (right - left) * width, (bottom - top) * height);
+    context.setLineDash([]);
+    context.globalAlpha = 1;
+    const label = ball.source === "manual" ? "Starting box" : `${Math.round(confidence * 100)}%`;
+    const fontSize = Math.max(14, width / 75);
+    context.font = `700 ${fontSize}px system-ui, sans-serif`;
+    context.lineWidth = Math.max(3, width / 400);
+    context.strokeStyle = "rgba(0, 0, 0, .8)";
+    context.strokeText(label, left * width, Math.max(fontSize, top * height - 5));
+    context.fillStyle = "#ffffff";
+    context.fillText(label, left * width, Math.max(fontSize, top * height - 5));
+  }
+  context.restore();
 }
 
 function median(values) {
@@ -450,46 +709,68 @@ function showFrameResult(frameResult, { correction = null, error = null } = {}) 
 }
 
 function drawCorners() {
-  overlayContext.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-  overlayContext.lineWidth = Math.max(3, overlayCanvas.width / 350);
-  if (laneCorners) {
-    overlayContext.strokeStyle = "#e79f40";
-    overlayContext.fillStyle = "#d06c01";
-    overlayContext.beginPath();
-    laneCorners.forEach((point, index) => {
-      const x = point.x * overlayCanvas.width;
-      const y = point.y * overlayCanvas.height;
-      if (index === 0) overlayContext.moveTo(x, y);
-      else overlayContext.lineTo(x, y);
-    });
-    overlayContext.closePath();
-    overlayContext.stroke();
-
-    const radius = Math.max(9, overlayCanvas.width / 70);
-    laneCorners.forEach((point) => {
-      overlayContext.beginPath();
-      overlayContext.arc(point.x * overlayCanvas.width, point.y * overlayCanvas.height, radius, 0, 2 * Math.PI);
-      overlayContext.fill();
-      overlayContext.stroke();
-    });
-  }
-
   const selectedSeed = startingBallSeed?.frameIndex === selectedVideoFrame ? startingBallSeed.box : null;
   const displayedBoxes = [
     ...(result?.balls ?? []).filter((ball) => ball.source !== "manual").map((ball) => ({ box: ball.box, color: ball.source === "predicted" ? "#72d9ff" : "#8ce99a" })),
     ...(selectedSeed ? [{ box: selectedSeed, color: "#ff4f86" }] : []),
     ...(ballBoxDraft ? [{ box: ballBoxDraft, color: "#ff4f86" }] : []),
   ];
-  displayedBoxes.forEach(({ box, color }) => {
-    const [left, top, right, bottom] = box;
-    overlayContext.strokeStyle = color;
-    overlayContext.fillStyle = "rgba(255, 79, 134, .12)";
-    overlayContext.setLineDash(color === "#72d9ff" ? [8, 6] : []);
-    overlayContext.strokeRect(left * overlayCanvas.width, top * overlayCanvas.height,
-      (right - left) * overlayCanvas.width, (bottom - top) * overlayCanvas.height);
-    if (color === "#ff4f86") overlayContext.fillRect(left * overlayCanvas.width, top * overlayCanvas.height,
-      (right - left) * overlayCanvas.width, (bottom - top) * overlayCanvas.height);
-    overlayContext.setLineDash([]);
+  previewLayers.forEach(({ overlayCanvas, overlayContext }) => {
+    overlayContext.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    overlayContext.lineWidth = Math.max(3, overlayCanvas.width / 350);
+    if (laneCorners) {
+      overlayContext.strokeStyle = "#e79f40";
+      overlayContext.fillStyle = "#d06c01";
+      overlayContext.beginPath();
+      laneCorners.forEach((point, index) => {
+        const x = point.x * overlayCanvas.width;
+        const y = point.y * overlayCanvas.height;
+        if (index === 0) overlayContext.moveTo(x, y);
+        else overlayContext.lineTo(x, y);
+      });
+      overlayContext.closePath();
+      overlayContext.stroke();
+      const radius = Math.max(9, overlayCanvas.width / 70);
+      const arm = Math.max(3, overlayCanvas.width / 180);
+      laneCorners.forEach((point) => {
+        const x = point.x * overlayCanvas.width;
+        const y = point.y * overlayCanvas.height;
+        // Hollow handles keep the lane visible underneath; the crosshair marks
+        // the exact point used by the correction geometry.
+        overlayContext.beginPath();
+        overlayContext.arc(x, y, radius, 0, 2 * Math.PI);
+        overlayContext.strokeStyle = "#f07800";
+        overlayContext.lineWidth = 2.5;
+        overlayContext.stroke();
+
+        overlayContext.beginPath();
+        overlayContext.moveTo(x - arm, y);
+        overlayContext.lineTo(x + arm, y);
+        overlayContext.moveTo(x, y - arm);
+        overlayContext.lineTo(x, y + arm);
+        overlayContext.strokeStyle = "#00151a";
+        overlayContext.lineWidth = 4;
+        overlayContext.stroke();
+        overlayContext.strokeStyle = "#ffffff";
+        overlayContext.lineWidth = 1.4;
+        overlayContext.stroke();
+        overlayContext.beginPath();
+        overlayContext.arc(x, y, 1.8, 0, 2 * Math.PI);
+        overlayContext.fillStyle = "#ffffff";
+        overlayContext.fill();
+      });
+    }
+    displayedBoxes.forEach(({ box, color }) => {
+      const [left, top, right, bottom] = box;
+      overlayContext.strokeStyle = color;
+      overlayContext.fillStyle = "rgba(255, 79, 134, .12)";
+      overlayContext.setLineDash(color === "#72d9ff" ? [8, 6] : []);
+      overlayContext.strokeRect(left * overlayCanvas.width, top * overlayCanvas.height,
+        (right - left) * overlayCanvas.width, (bottom - top) * overlayCanvas.height);
+      if (color === "#ff4f86") overlayContext.fillRect(left * overlayCanvas.width, top * overlayCanvas.height,
+        (right - left) * overlayCanvas.width, (bottom - top) * overlayCanvas.height);
+      overlayContext.setLineDash([]);
+    });
   });
 }
 
@@ -500,6 +781,7 @@ function persistSelectedFrame() {
 }
 
 function updateSharedLaneCorners(corners) {
+  invalidateGeneratedTrackingVideo();
   const normalized = corners.map(({ x, y }) => ({ x, y }));
   sharedLaneOverride = normalized.map(({ x, y }) => ({ x, y }));
   laneCorners = normalized;
@@ -522,48 +804,84 @@ function selectCandidate(index) {
 }
 
 function pointFromPointer(event) {
-  const bounds = overlayCanvas.getBoundingClientRect();
+  const bounds = event.currentTarget.getBoundingClientRect();
   return {
     x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
     y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
   };
 }
 
-overlayCanvas.addEventListener("pointerdown", (event) => {
-  if (ballSeedMode && selectedVideoFrame >= 0) {
-    ballDrawStart = pointFromPointer(event);
-    ballBoxDraft = [ballDrawStart.x, ballDrawStart.y, ballDrawStart.x, ballDrawStart.y];
-    overlayCanvas.setPointerCapture(event.pointerId);
-    drawCorners();
-    return;
-  }
-  if (!laneCorners) return;
-  const point = pointFromPointer(event);
-  const threshold = Math.max(0.025, 18 / overlayCanvas.width);
-  draggedCorner = laneCorners.findIndex((corner) => Math.hypot(corner.x - point.x, corner.y - point.y) < threshold);
-  if (draggedCorner >= 0) overlayCanvas.setPointerCapture(event.pointerId);
-});
-
-overlayCanvas.addEventListener("pointermove", (event) => {
-  if (ballDrawStart && ballSeedMode) {
+previewLayers.forEach((layer) => {
+  const { overlayCanvas, preview } = layer;
+  preview.addEventListener("contextmenu", (event) => event.preventDefault());
+  preview.addEventListener("dragstart", (event) => event.preventDefault());
+  overlayCanvas.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (ballSeedMode && selectedVideoFrame >= 0) {
+      ballDrawStart = pointFromPointer(event);
+      ballBoxDraft = [ballDrawStart.x, ballDrawStart.y, ballDrawStart.x, ballDrawStart.y];
+      overlayCanvas.setPointerCapture(event.pointerId);
+      drawCorners();
+      return;
+    }
     const point = pointFromPointer(event);
-    ballBoxDraft = [Math.min(ballDrawStart.x, point.x), Math.min(ballDrawStart.y, point.y),
-      Math.max(ballDrawStart.x, point.x), Math.max(ballDrawStart.y, point.y)];
+    const threshold = Math.max(0.025, 18 / overlayCanvas.width);
+    draggedCorner = laneCorners?.findIndex((corner) => Math.hypot(corner.x - point.x, corner.y - point.y) < threshold) ?? -1;
+    if (draggedCorner >= 0) {
+      overlayCanvas.setPointerCapture(event.pointerId);
+    } else if (layer.zoom > 1) {
+      activePan = {
+        layer,
+        overlayCanvas,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        panX: layer.panX,
+        panY: layer.panY,
+      };
+      preview.classList.add("is-panning");
+      overlayCanvas.setPointerCapture(event.pointerId);
+    }
+  });
+
+  overlayCanvas.addEventListener("pointermove", (event) => {
+    if (ballDrawStart && ballSeedMode) {
+      const point = pointFromPointer(event);
+      ballBoxDraft = [Math.min(ballDrawStart.x, point.x), Math.min(ballDrawStart.y, point.y),
+        Math.max(ballDrawStart.x, point.x), Math.max(ballDrawStart.y, point.y)];
+      drawCorners();
+      return;
+    }
+    if (activePan?.overlayCanvas === overlayCanvas) {
+      layer.panX = activePan.panX + event.clientX - activePan.startX;
+      layer.panY = activePan.panY + event.clientY - activePan.startY;
+      updateLayerZoom(layer);
+      return;
+    }
+    if (draggedCorner < 0) return;
+    laneCorners[draggedCorner] = pointFromPointer(event);
+    if (selectedVideoFrame >= 0) updateSharedLaneCorners(laneCorners);
+    persistSelectedFrame();
+    if (selectedVideoFrame >= 0) videoFrames[selectedVideoFrame].laneOverride = true;
     drawCorners();
-    return;
-  }
-  if (draggedCorner < 0) return;
-  laneCorners[draggedCorner] = pointFromPointer(event);
-  if (selectedVideoFrame >= 0) updateSharedLaneCorners(laneCorners);
-  persistSelectedFrame();
-  if (selectedVideoFrame >= 0) videoFrames[selectedVideoFrame].laneOverride = true;
-  drawCorners();
+  });
 });
 
-function finishDrag() {
-  if (ballDrawStart && ballBoxDraft) {
+function finishDrag(event) {
+  const cancelled = event?.type === "pointercancel" || event?.type === "lostpointercapture";
+  if (activePan?.overlayCanvas === event?.currentTarget) {
+    activePan.layer.preview.classList.remove("is-panning");
+    activePan = null;
+  }
+  if (cancelled && ballDrawStart) {
+    ballSeedStatus.textContent = "Box drawing cancelled.";
+    ballDrawStart = null;
+    ballBoxDraft = null;
+    ballSeedMode = false;
+  } else if (ballDrawStart && ballBoxDraft) {
     const [left, top, right, bottom] = ballBoxDraft;
     if (right - left >= 0.006 && bottom - top >= 0.006) {
+      invalidateGeneratedTrackingVideo();
       const previousSeed = startingBallSeed;
       const originalFrames = previousSeed?.originalFrames ?? videoFrames.map((frame) => ({
         balls: (frame.result?.balls ?? []).filter((ball) => ball.source !== "manual").map((ball) => ({ ...ball, box: [...ball.box] })),
@@ -580,8 +898,10 @@ function finishDrag() {
         });
       }
       startingBallSeed = { frameIndex: selectedVideoFrame, box: ballBoxDraft, originalFrames };
+      ballTrackingApplied = false;
+      showcaseExportReady = false;
       ballSeedStatus.textContent = `Starting ball box set on frame ${selectedVideoFrame + 1}. Apply it to track the shot.`;
-      ballSeedApplyButton.disabled = videoProcessingInProgress;
+      updateBallSeedActions();
       renderFrameList();
     } else {
       ballSeedStatus.textContent = "Draw a larger box around the ball.";
@@ -590,41 +910,72 @@ function finishDrag() {
   }
   ballDrawStart = null;
   ballSeedMode = false;
-  ballSeedDrawButton.textContent = "Draw starting ball box";
+  updateBallSeedActions();
   draggedCorner = -1;
   drawCorners();
 }
-overlayCanvas.addEventListener("pointerup", finishDrag);
-overlayCanvas.addEventListener("pointercancel", finishDrag);
+previewLayers.forEach(({ overlayCanvas }) => {
+  overlayCanvas.addEventListener("pointerup", finishDrag);
+  overlayCanvas.addEventListener("pointercancel", finishDrag);
+  overlayCanvas.addEventListener("lostpointercapture", finishDrag);
+});
 
 function clearVideoFrames() {
   videoFrames.forEach((frame) => URL.revokeObjectURL(frame.imageUrl));
   videoFrames = [];
   selectedVideoFrame = -1;
   startingBallSeed = null;
+  ballTrackingApplied = false;
   ballSeedMode = false;
   ballDrawStart = null;
   ballBoxDraft = null;
-  ballSeedDrawButton.disabled = true;
-  ballSeedApplyButton.disabled = true;
+  updateBallSeedActions();
   ballSeedStatus.textContent = "Select a video frame to set the ball’s starting position.";
   lockedLane = null;
   sharedLaneOverride = null;
   laneAnchorFrame = -1;
   ballReprocessPending = false;
+  videoFrameBaseline = null;
+  lockedLaneBaseline = null;
+  laneAnchorFrameBaseline = -1;
+  stillLaneBaseline = null;
+  laneResetButton.disabled = true;
+  ballResetButton.disabled = true;
+  discardGeneratedTrackingVideo();
+  trackingVideoStatus.textContent = "Review the lane and ball tracking, then generate a preview video.";
+  sourceVideo.pause();
+  sourceVideo.removeAttribute("src");
+  sourceVideo.load();
+  if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+  currentVideoUrl = null;
+  updateTrackingVideoButton();
+  frameDimensions = null;
+  previewLayers.forEach((layer) => {
+    layer.zoom = 1;
+    layer.panX = 0;
+    layer.panY = 0;
+    updateLayerZoom(layer);
+  });
   frameList.replaceChildren();
+  previewLayers.forEach(({ preview }) => { preview.hidden = true; });
   videoFrameReview.hidden = true;
+  uploadedVideoKey = null;
+  updateFrameSteppers();
+  updateAnalyzeButton();
 }
 
 function resizeFrame(width, height) {
   const scale = Math.min(1, 1920 / Math.max(width, height));
   const scaledWidth = Math.max(1, Math.round(width * scale));
   const scaledHeight = Math.max(1, Math.round(height * scale));
-  frameCanvas.width = overlayCanvas.width = scaledWidth;
-  frameCanvas.height = overlayCanvas.height = scaledHeight;
+  previewLayers.forEach(({ frameCanvas, overlayCanvas }) => {
+    frameCanvas.width = overlayCanvas.width = scaledWidth;
+    frameCanvas.height = overlayCanvas.height = scaledHeight;
+  });
   inferenceCanvas.width = scaledWidth;
   inferenceCanvas.height = scaledHeight;
   frameDimensions = { width: scaledWidth, height: scaledHeight };
+  previewLayers.forEach(updateLayerZoom);
 }
 
 function renderFrameList() {
@@ -637,55 +988,110 @@ function renderFrameList() {
       button.type = "button";
       button.className = "frame-choice";
       button.setAttribute("role", "listitem");
+      const number = document.createElement("span");
+      number.className = "frame-number";
+      const time = document.createElement("span");
+      time.className = "frame-time";
       const image = document.createElement("img");
       image.alt = "";
-      const caption = document.createElement("span");
-      button.append(image, caption);
+      const certainty = document.createElement("span");
+      certainty.className = "frame-certainty";
+      const ballCertainty = document.createElement("span");
+      ballCertainty.className = "frame-certainty-item";
+      ballCertainty.dataset.certainty = "ball";
+      const ballDot = document.createElement("i");
+      ballDot.className = "certainty-square";
+      const ballLabel = document.createElement("span");
+      ballLabel.textContent = "Ball";
+      ballCertainty.append(ballDot, ballLabel);
+      const laneCertainty = document.createElement("span");
+      laneCertainty.className = "frame-certainty-item";
+      laneCertainty.dataset.certainty = "lane";
+      const laneDot = document.createElement("i");
+      laneDot.className = "certainty-square";
+      const laneLabel = document.createElement("span");
+      laneLabel.textContent = "Lane";
+      laneCertainty.append(laneDot, laneLabel);
+      certainty.append(ballCertainty, laneCertainty);
+      button.append(number, time, image, certainty);
       button.addEventListener("click", () => {
         showVideoFrame(Number(button.dataset.frameIndex));
-        framePicker.open = false;
-        window.setTimeout(() => preview.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+        window.setTimeout(() => lanePreview.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
       });
       frameList.append(button);
     }
     button.dataset.frameIndex = String(index);
     button.setAttribute("aria-pressed", String(index === selectedVideoFrame));
+    button.disabled = Boolean(frame.processing);
     button.classList.toggle("is-selected", index === selectedVideoFrame);
+    const isSelected = index === selectedVideoFrame;
+    const number = button.querySelector(".frame-number");
+    number.textContent = `Frame ${index + 1}`;
+    const time = button.querySelector(".frame-time");
+    time.textContent = frame.label ?? `${Number(frame.timeSeconds ?? 0).toFixed(2)} s`;
     const image = button.querySelector("img");
     image.src = frame.imageUrl;
-    const caption = button.querySelector("span");
-    const isSeed = startingBallSeed?.frameIndex === index;
-    const motionLabel = frame.cameraMotion?.detected ? " · camera moved" : "";
     const balls = frame.result?.balls ?? [];
-    const ballLabel = balls.some((ball) => ball.source === "detected")
-      ? "ball detected"
-      : balls.some((ball) => ball.source === "manual")
-        ? "ball set"
+    const ballState = balls.some((ball) => ball.source === "detected")
+      ? "detected"
       : balls.length
-        ? "ball estimated"
-        : frame.inferenceRan
-          ? "no ball"
-          : "not checked";
-    const laneLabel = frame.result?.candidates.length
-      ? `${frame.result.candidates.length} lane${frame.result.candidates.length === 1 ? "" : "s"}`
-      : "no lane";
-    caption.textContent = `${frame.label} · ${ballLabel}${isSeed ? " · start box" : ""} · ${laneLabel}${motionLabel}`;
+        ? "estimated"
+        : "none";
+    const candidates = frame.result?.candidates ?? [];
+    const laneState = frame.cameraMotion?.detected && frame.laneSource === "manual-fallback"
+      ? "estimated"
+      : frame.laneSource === "manual-fallback" || frame.laneSource === "inferred-overlap"
+        ? "certain"
+        : candidates.length
+          ? candidates.some((candidate) => candidate.geometrySource !== "detection-box")
+            ? "certain"
+            : "estimated"
+          : "none";
+    const ballNames = { none: "No ball", estimated: "Ball estimated", detected: "Ball detected" };
+    const laneNames = { none: "No lane", estimated: "Lane estimated", certain: "Lane certain" };
+    const ballIndicator = button.querySelector('[data-certainty="ball"]');
+    const laneIndicator = button.querySelector('[data-certainty="lane"]');
+    ballIndicator.className = `frame-certainty-item certainty-${ballState}`;
+    laneIndicator.className = `frame-certainty-item certainty-${laneState}`;
+    ballIndicator.title = ballNames[ballState];
+    ballIndicator.setAttribute("aria-label", ballNames[ballState]);
+    laneIndicator.title = laneNames[laneState];
+    laneIndicator.setAttribute("aria-label", laneNames[laneState]);
+    button.setAttribute("aria-label", `Frame ${index + 1}, ${time.textContent}, ${ballNames[ballState]}, ${laneNames[laneState]}${isSelected ? ", selected" : ""}`);
   });
   while (frameList.children.length > videoFrames.length) frameList.lastElementChild.remove();
   frameList.scrollTop = scrollTop;
+  updateFrameSteppers();
+}
+
+function updateFrameSteppers() {
+  const hasFrames = videoFrames.length > 0 && selectedVideoFrame >= 0;
+  const lastCompletedFrame = videoFrames.findLastIndex((frame) => !frame.processing);
+  frameStepperControls.forEach(({ previous, next, position }) => {
+    previous.disabled = !hasFrames || selectedVideoFrame <= 0;
+    next.disabled = !hasFrames || selectedVideoFrame >= lastCompletedFrame;
+    position.textContent = hasFrames
+      ? `Frame ${selectedVideoFrame + 1} of ${videoFrames.length}`
+      : "No video frame selected";
+  });
 }
 
 function showVideoFrame(index) {
   persistSelectedFrame();
   const item = videoFrames[index];
-  if (!item) return;
+  if (!item || item.processing) return;
   const selectionVersion = ++frameSelectionVersion;
   selectedVideoFrame = index;
-  ballSeedDrawButton.disabled = videoProcessingInProgress;
-  ballSeedApplyButton.disabled = !startingBallSeed || videoProcessingInProgress;
+  if (Number.isFinite(item.timeSeconds) && sourceVideo.readyState >= HTMLMediaElement.HAVE_METADATA && sourceVideo.paused) {
+    sourceVideo.currentTime = item.timeSeconds;
+  }
+  updateFrameSteppers();
+  updateBallSeedActions();
   ballSeedStatus.textContent = startingBallSeed
-    ? `Starting ball box is on frame ${startingBallSeed.frameIndex + 1}. Select another frame and draw again to replace it.`
-    : "Select the first frame where the ball touches the lane, then draw a box around it.";
+    ? ballTrackingApplied
+      ? `Tracking is complete from frame ${startingBallSeed.frameIndex + 1}. Draw a new box to replace it, or reset tracking.`
+      : `Starting box is on frame ${startingBallSeed.frameIndex + 1}. Apply it to track the shot, or reset to choose another box.`
+    : "Choose the first frame where the ball touches the lane, then draw a box.";
   frameDimensions = { width: item.width, height: item.height };
   result = item.result;
   laneCorners = (item.laneSource === "inferred-overlap" ? item.corners : null)?.map(({ x, y }) => ({ x, y }))
@@ -693,14 +1099,20 @@ function showVideoFrame(index) {
     ?? item.corners?.map(({ x, y }) => ({ x, y }))
     ?? result?.candidates[0]?.corners.map(({ x, y }) => ({ x, y }))
     ?? null;
-  frameCanvas.width = overlayCanvas.width = item.width;
-  frameCanvas.height = overlayCanvas.height = item.height;
+  previewLayers.forEach(({ frameCanvas, overlayCanvas }) => {
+    frameCanvas.width = overlayCanvas.width = item.width;
+    frameCanvas.height = overlayCanvas.height = item.height;
+  });
+  previewLayers.forEach(updateLayerZoom);
   const image = new Image();
   image.onload = () => {
     if (selectionVersion !== frameSelectionVersion) return;
-    frameContext.clearRect(0, 0, item.width, item.height);
-    frameContext.drawImage(image, 0, 0, item.width, item.height);
-    preview.hidden = false;
+    previewLayers.forEach(({ frameContext, preview }) => {
+      frameContext.clearRect(0, 0, item.width, item.height);
+      frameContext.drawImage(image, 0, 0, item.width, item.height);
+      preview.hidden = false;
+    });
+    previewLayers.forEach(updateLayerZoom);
     candidateSelect.replaceChildren();
     if (result?.candidates.length) {
       result.candidates.forEach((candidate, candidateIndex) => {
@@ -717,7 +1129,6 @@ function showVideoFrame(index) {
     // automatic model initialization or detection fails.
     manualButton.disabled = !frameDimensions;
     drawCorners();
-    frameReviewStatus.textContent = `Frame ${index + 1} of ${videoFrames.length} · ${item.label}`;
     showFrameResult(result, { correction: item.correction });
     setStatus(`Frame ${index + 1} of ${videoFrames.length} is selected. Review the outline or adjust it below.`);
     renderFrameList();
@@ -764,21 +1175,53 @@ async function writeFrameToCache(canvas) {
   return { path, uri };
 }
 
-async function runFrameInference({ detectLane = true, canvas = frameCanvas, width = frameDimensions.width, height = frameDimensions.height } = {}) {
+async function runFrameInference({ detectLane = true, canvas = previewLayers[0].frameCanvas, width = frameDimensions.width, height = frameDimensions.height } = {}) {
   if (!canRunInference) throw new Error("ONNX inference is not available in this environment.");
-  if (!useAndroidPlugin) return analyzeCanvas(canvas, { detectLane });
-  const cached = await writeFrameToCache(canvas);
-  try {
-    return await CiclopesLaneAnalysis.analyzeFrame({
-      frameUri: cached.uri,
-      width,
-      height,
-      rotation: 0,
-      detectLane,
-    });
-  } finally {
-    await Filesystem.deleteFile({ path: cached.path, directory: Directory.Cache }).catch(() => {});
+  let frameResult;
+  if (!useAndroidPlugin) {
+    frameResult = await analyzeCanvas(canvas, { detectLane });
+  } else {
+    const cached = await writeFrameToCache(canvas);
+    try {
+      frameResult = await CiclopesLaneAnalysis.analyzeFrame({
+        frameUri: cached.uri,
+        width,
+        height,
+        rotation: 0,
+        detectLane,
+      });
+    } finally {
+      await Filesystem.deleteFile({ path: cached.path, directory: Directory.Cache }).catch(() => {});
+    }
   }
+
+  if (detectLane) {
+    frameResult.candidates = suppressDuplicateLaneCandidates(frameResult.candidates ?? [])
+      .filter(isPlausibleLaneCandidate)
+      .map((candidate) => {
+        if (DETECTED_LANE_FAR_END_PADDING_RATIO <= 0) return candidate;
+        const [farLeft, farRight, nearRight, nearLeft] = candidate.corners ?? [];
+        if (!farLeft || !farRight || !nearRight || !nearLeft) return candidate;
+        const paddingX = (farRight.x - farLeft.x) * DETECTED_LANE_FAR_END_PADDING_RATIO;
+        const paddingY = (farRight.y - farLeft.y) * DETECTED_LANE_FAR_END_PADDING_RATIO;
+        const clampPoint = (point) => ({
+          x: Math.max(0, Math.min(1, point.x)),
+          y: Math.max(0, Math.min(1, point.y)),
+        });
+        return {
+          ...candidate,
+          corners: [
+            clampPoint({ x: farLeft.x - paddingX, y: farLeft.y - paddingY }),
+            clampPoint({ x: farRight.x + paddingX, y: farRight.y + paddingY }),
+            nearRight,
+            nearLeft,
+          ],
+        };
+      });
+    frameResult.health ??= {};
+    frameResult.health.laneCount = frameResult.candidates.length;
+  }
+  return frameResult;
 }
 
 function pointInLane(point, corners) {
@@ -864,6 +1307,62 @@ function polygonIntersectionArea(subjectPoints, clipPoints) {
     }
   }
   return output.length >= 3 ? polygonArea(output) : 0;
+}
+
+function polygonIoU(first, second) {
+  const firstArea = polygonArea(first);
+  const secondArea = polygonArea(second);
+  if (firstArea <= 1e-9 || secondArea <= 1e-9) return 0;
+  const intersection = polygonIntersectionArea(first, second);
+  const union = firstArea + secondArea - intersection;
+  return union > 1e-9 ? intersection / union : 0;
+}
+
+function isPlausibleLaneCandidate(candidate) {
+  const corners = candidate?.corners;
+  if (!Array.isArray(corners) || corners.length !== 4
+    || corners.some((point) => !Number.isFinite(point?.x) || !Number.isFinite(point?.y)
+      || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1)) return false;
+  const area = polygonArea(corners);
+  const ys = corners.map(({ y }) => y);
+  const verticalSpan = Math.max(...ys) - Math.min(...ys);
+  const farEdgeY = (corners[0].y + corners[1].y) / 2;
+  const nearEdgeY = (corners[2].y + corners[3].y) / 2;
+  const farEdgeWidth = Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y);
+  const nearEdgeWidth = Math.hypot(corners[2].x - corners[3].x, corners[2].y - corners[3].y);
+  return area >= MIN_LANE_AREA_RATIO
+    && verticalSpan >= MIN_LANE_VERTICAL_SPAN
+    && nearEdgeY - farEdgeY >= 0.14
+    && farEdgeWidth + nearEdgeWidth >= 0.08;
+}
+
+function suppressDuplicateLaneCandidates(candidates) {
+  const ordered = candidates
+    .filter(isPlausibleLaneCandidate)
+    .slice()
+    .sort((a, b) => (Number(b.confidence) || 0) - (Number(a.confidence) || 0));
+  const kept = [];
+  for (const candidate of ordered) {
+    if (kept.some((selected) => polygonIoU(selected.corners, candidate.corners) >= LANE_POLYGON_NMS_IOU)) continue;
+    kept.push(candidate);
+  }
+  return kept;
+}
+
+function laneCandidatesMatch(firstCorners, secondCorners) {
+  if (polygonIoU(firstCorners, secondCorners) >= 0.35) return true;
+  const meanCornerDistance = firstCorners.reduce((sum, point, index) => {
+    const other = secondCorners[index];
+    return sum + Math.hypot(point.x - other.x, point.y - other.y);
+  }, 0) / firstCorners.length;
+  return meanCornerDistance <= 0.04;
+}
+
+function averageLaneCorners(current, incoming, currentCount, nextCount) {
+  return current.map((point, index) => ({
+    x: (point.x * currentCount + incoming[index].x) / nextCount,
+    y: (point.y * currentCount + incoming[index].y) / nextCount,
+  }));
 }
 
 function laneOverlapRatio(referenceCorners, candidateCorners) {
@@ -1137,7 +1636,7 @@ async function reprocessBallsInsideCorrectedLane() {
     renderFrameList();
   }
   const movedFrameCount = videoFrames.filter((frame) => frame.cameraMotion?.detected).length;
-  frameProcessingStatus.textContent = `Ball detections were checked inside the lane. Camera movement triggered lane re-detection on ${movedFrameCount} samples.`;
+  console.info(`[ONNX demo] Ball detections were checked inside the lane; camera movement triggered lane re-detection on ${movedFrameCount} samples.`);
 }
 
 function chooseBallNearPrediction(balls, predictedBall) {
@@ -1177,21 +1676,25 @@ async function trackFromStartingBallBox() {
     return;
   }
 
-  ballSeedApplyButton.disabled = true;
-  ballSeedDrawButton.disabled = true;
+  ballTrackingInProgress = true;
+  invalidateGeneratedTrackingVideo();
+  showcaseExportReady = false;
+  updateBallSeedActions();
   const history = [];
   const maxPredictionSamples = Math.max(6, activeInferenceStride * 2);
-  const seedCanvas = await canvasFromVideoFrame(seedFrame);
-  let motionPlane = cameraMotionPlane(seedCanvas);
+  let motionPlane = null;
   let missedDetections = 0;
   let completed = 0;
-  history.push({ sampleIndex: seedIndex, timeSeconds: seedFrame.timeSeconds, ball: { confidence: 1, box: seedBox, source: "manual" } });
-  seedFrame.result.balls = [{ confidence: 1, box: seedBox, source: "manual" }];
-  seedFrame.tracked = false;
-  renderFrameList();
-  if (selectedVideoFrame === seedIndex) drawCorners();
 
   try {
+    const seedCanvas = await canvasFromVideoFrame(seedFrame);
+    motionPlane = cameraMotionPlane(seedCanvas);
+    history.push({ sampleIndex: seedIndex, timeSeconds: seedFrame.timeSeconds, ball: { confidence: 1, box: seedBox, source: "manual" } });
+    seedFrame.result.balls = [{ confidence: 1, box: seedBox, source: "manual" }];
+    seedFrame.tracked = false;
+    renderFrameList();
+    if (selectedVideoFrame === seedIndex) drawCorners();
+
     for (let index = seedIndex + 1; index < videoFrames.length; index += 1) {
       const frame = videoFrames[index];
       const predicted = predictBall(history, index, frame.timeSeconds, maxPredictionSamples);
@@ -1271,14 +1774,15 @@ async function trackFromStartingBallBox() {
       if (selectedVideoFrame === index) refreshSelectedFrameLane();
       renderFrameList();
     }
-    ballSeedStatus.textContent = `Tracking used the box on frame ${seedIndex + 1}; small searches follow the predicted ball, with wider lane reacquisition when needed.`;
+    ballTrackingApplied = true;
+    ballSeedStatus.textContent = `Ball track applied from frame ${seedIndex + 1}.`;
     frameProcessingStatus.textContent = `Ball tracking completed from the user-set box across ${videoFrames.length - seedIndex} frames.`;
   } catch (error) {
     ballSeedStatus.textContent = `Tracking could not finish: ${error.message}`;
     frameProcessingStatus.textContent = `Ball tracking stopped: ${error.message}`;
   } finally {
-    ballSeedApplyButton.disabled = false;
-    ballSeedDrawButton.disabled = false;
+    ballTrackingInProgress = false;
+    updateBallSeedActions();
     if (selectedVideoFrame >= 0) drawCorners();
   }
 }
@@ -1296,25 +1800,208 @@ function waitForVideoEvent(video, eventName) {
   });
 }
 
+async function renderTrackingVideoBlob() {
+  if (!currentVideoUrl || !videoFrames.length) {
+    throw new Error("Import a video and finish frame analysis before generating a tracking preview.");
+  }
+  if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder === "undefined") {
+    throw new Error("This browser cannot render a downloadable tracking video.");
+  }
+  if (sourceVideo.src !== currentVideoUrl) {
+    sourceVideo.src = currentVideoUrl;
+    sourceVideo.load();
+  }
+  if (sourceVideo.readyState < HTMLMediaElement.HAVE_METADATA) {
+    await waitForVideoEvent(sourceVideo, "loadedmetadata");
+  }
+  if (!sourceVideo.videoWidth || !sourceVideo.videoHeight || !Number.isFinite(sourceVideo.duration)) {
+    throw new Error("The imported video is not ready to render.");
+  }
+  sourceVideo.pause();
+  if (sourceVideo.currentTime > 0.01) {
+    sourceVideo.currentTime = 0;
+    await waitForVideoEvent(sourceVideo, "seeked");
+  }
+  if (sourceVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    await waitForVideoEvent(sourceVideo, "loadeddata");
+  }
+
+  const frames = videoFrames.map((frame) => ({
+    timeSeconds: frame.timeSeconds,
+    corners: copyData(frame.corners),
+    result: frame.result ? {
+      candidates: copyData(frame.result.candidates ?? []),
+      balls: copyData(frame.result.balls ?? []),
+    } : null,
+  }));
+  const seed = startingBallSeed ? { frameIndex: startingBallSeed.frameIndex, box: [...startingBallSeed.box] } : null;
+  const scale = Math.min(1, 1920 / sourceVideo.videoWidth, 1080 / sourceVideo.videoHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sourceVideo.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceVideo.videoHeight * scale));
+  const context = canvas.getContext("2d");
+  const stream = canvas.captureStream(30);
+  const mimeType = [
+    "video/mp4;codecs=avc1.42E01E",
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm",
+  ]
+    .find((type) => MediaRecorder.isTypeSupported(type));
+  if (!mimeType) {
+    stream.getTracks().forEach((track) => track.stop());
+    throw new Error("This browser cannot encode the tracking preview as MP4 or WebM.");
+  }
+
+  const chunks = [];
+  const renderRecorder = new MediaRecorder(stream, { mimeType });
+  const recordingFinished = new Promise((resolve, reject) => {
+    renderRecorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size) chunks.push(event.data);
+    });
+    renderRecorder.addEventListener("stop", resolve, { once: true });
+    renderRecorder.addEventListener("error", () => reject(renderRecorder.error ?? new Error("Tracking video encoding failed.")), { once: true });
+  });
+  let animationFrame = 0;
+  let isDrawing = true;
+  const drawFrame = () => {
+    if (!isDrawing) return;
+    context.drawImage(sourceVideo, 0, 0, canvas.width, canvas.height);
+    drawTrackingAnnotations(context, canvas.width, canvas.height, sourceVideo.currentTime, frames, seed);
+    animationFrame = requestAnimationFrame(drawFrame);
+  };
+
+  try {
+    renderRecorder.start(250);
+    drawFrame();
+    const playbackEnded = waitForVideoEvent(sourceVideo, "ended");
+    await sourceVideo.play();
+    await playbackEnded;
+    isDrawing = false;
+    cancelAnimationFrame(animationFrame);
+    if (renderRecorder.state !== "inactive") renderRecorder.stop();
+    await recordingFinished;
+    return new Blob(chunks, { type: mimeType });
+  } catch (error) {
+    isDrawing = false;
+    cancelAnimationFrame(animationFrame);
+    if (renderRecorder.state !== "inactive") {
+      renderRecorder.stop();
+      await recordingFinished.catch(() => {});
+    }
+    throw error;
+  } finally {
+    sourceVideo.pause();
+    stream.getTracks().forEach((track) => track.stop());
+  }
+}
+
+generateTrackingVideoButton.addEventListener("click", async () => {
+  trackingVideoGenerationInProgress = true;
+  discardGeneratedTrackingVideo();
+  trackingVideoStatus.textContent = "Rendering the annotated video. Keep this page open until it finishes.";
+  generateTrackingVideoButton.textContent = "Generating Tracking Video…";
+  updateTrackingVideoButton();
+  try {
+    const blob = await renderTrackingVideoBlob();
+    generatedTrackingVideoUrl = URL.createObjectURL(blob);
+    videoPreview.src = generatedTrackingVideoUrl;
+    videoPreview.load();
+    downloadTrackingVideo.href = generatedTrackingVideoUrl;
+    downloadTrackingVideo.download = `revmetrix-tracking-preview.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+    downloadTrackingVideo.hidden = false;
+    trackingPreviewPanel.hidden = false;
+    trackingVideoStatus.textContent = "Tracking preview is ready below. The lane bounds and ball boxes are included in the video.";
+  } catch (error) {
+    trackingVideoStatus.textContent = error.message;
+  } finally {
+    trackingVideoGenerationInProgress = false;
+    generateTrackingVideoButton.textContent = generatedTrackingVideoUrl ? "Regenerate Tracking Preview" : "Generate Tracking Preview";
+    updateTrackingVideoButton();
+  }
+});
+
+async function requestDetectedLaneChoice(options) {
+  laneSelectionOptions.replaceChildren();
+  laneSelectionPanel.hidden = false;
+  frameProcessingStatus.textContent = `Choose which of the ${options.length} detected lanes to analyze.`;
+  return new Promise(async (resolve) => {
+    options.forEach(async (option, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "lane-choice";
+      button.setAttribute("aria-label", `Select lane ${index + 1}`);
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 180;
+      const label = document.createElement("span");
+      label.className = "lane-choice-label";
+      label.textContent = `Lane ${index + 1}`;
+      const support = document.createElement("small");
+      support.className = "lane-choice-support";
+      support.textContent = `Seen in ${option.supportCount} of ${option.probeCount} opening frames`;
+      button.append(canvas, label, support);
+      button.addEventListener("click", () => {
+        laneSelectionPanel.hidden = true;
+        laneSelectionOptions.replaceChildren();
+        resolve(option);
+      }, { once: true });
+      laneSelectionOptions.append(button);
+
+      try {
+        const image = new Image();
+        image.src = option.imageUrl;
+        await image.decode();
+        const context = canvas.getContext("2d");
+        const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+        const imageWidth = image.width * scale;
+        const imageHeight = image.height * scale;
+        const imageX = (canvas.width - imageWidth) / 2;
+        const imageY = (canvas.height - imageHeight) / 2;
+        context.drawImage(image, imageX, imageY, imageWidth, imageHeight);
+        context.beginPath();
+        option.corners.forEach((point, pointIndex) => {
+          const x = imageX + point.x * imageWidth;
+          const y = imageY + point.y * imageHeight;
+          if (pointIndex === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.closePath();
+        context.lineWidth = 3;
+        context.strokeStyle = "#ff9b22";
+        context.fillStyle = "rgba(255, 155, 34, .12)";
+        context.fill();
+        context.stroke();
+      } catch {
+        label.textContent = `Lane ${index + 1} preview unavailable`;
+      }
+    });
+  });
+}
+
 async function detectVideoFrames(file) {
   videoProcessingInProgress = true;
   clearVideoFrames();
   laneCorners = null;
   result = null;
-  preview.hidden = true;
+  previewLayers.forEach(({ preview }) => { preview.hidden = true; });
   correctButton.disabled = true;
   frameList.replaceChildren();
   videoFrameReview.hidden = false;
-  frameReviewStatus.textContent = "No frame selected yet.";
+  frameProcessingStatus.hidden = false;
   frameProcessingStatus.textContent = "Opening video…";
+  laneSelectionPanel.hidden = true;
+  laneSelectionOptions.replaceChildren();
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   const objectUrl = URL.createObjectURL(file);
   if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
   currentVideoUrl = objectUrl;
-  videoPreview.src = objectUrl;
-  videoPreview.hidden = false;
+  sourceVideo.src = objectUrl;
+  sourceVideo.load();
+  updateTrackingVideoButton();
   video.src = objectUrl;
   await waitForVideoEvent(video, "loadedmetadata");
   if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("This video has no readable duration.");
@@ -1332,14 +2019,117 @@ async function detectVideoFrames(file) {
   const benchmarkInferenceMs = [];
   let successfulInferenceCount = 0;
   let adaptiveInferenceMs = null;
-  let activeVideoLaneCorners = sharedLaneOverride?.map(({ x, y }) => ({ x, y })) ?? null;
-  let activeVideoLaneSource = activeVideoLaneCorners ? "manual-fallback" : null;
+  let activeVideoLaneCorners = sharedLaneOverride?.map(({ x, y }) => ({ x, y }))
+    ?? lockedLane?.corners?.map(({ x, y }) => ({ x, y }))
+    ?? null;
+  let activeVideoLaneSource = sharedLaneOverride ? "manual-fallback" : lockedLane ? "locked-detection" : null;
   let lastManualReference = sharedLaneOverride;
   const processingStartedAt = performance.now();
   const count = Math.min(maxSamples, Math.max(2, Math.ceil(video.duration * samplesPerSecond)));
   const start = Math.min(0.15, video.duration / 10);
   const end = Math.max(start, video.duration - Math.min(0.08, video.duration / 20));
   const times = Array.from({ length: count }, (_, index) => count === 1 ? start : start + ((end - start) * index) / (count - 1));
+
+  let laneChosenByUser = false;
+  if (!sharedLaneOverride && canRunInference) {
+    const laneOptions = [];
+    const probeImageUrls = [];
+    let chosenLane = null;
+    const probeCount = Math.min(3, times.length);
+    try {
+      for (let index = 0; index < probeCount; index += 1) {
+        const timeSeconds = times[index];
+        frameProcessingStatus.textContent = `Checking lanes in opening sample ${index + 1} of ${probeCount}…`;
+        if (Math.abs(video.currentTime - timeSeconds) > 0.01) {
+          const seeked = waitForVideoEvent(video, "seeked");
+          video.currentTime = timeSeconds;
+          await seeked;
+        }
+        const scale = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
+        const sampleWidth = Math.max(1, Math.round(video.videoWidth * scale));
+        const sampleHeight = Math.max(1, Math.round(video.videoHeight * scale));
+        if (inferenceCanvas.width !== sampleWidth || inferenceCanvas.height !== sampleHeight) {
+          inferenceCanvas.width = sampleWidth;
+          inferenceCanvas.height = sampleHeight;
+        }
+        inferenceContext.drawImage(video, 0, 0, sampleWidth, sampleHeight);
+        const imageUrl = URL.createObjectURL(await fileFromCanvas(inferenceCanvas));
+        probeImageUrls.push(imageUrl);
+        try {
+          const probe = await runFrameInference({
+            detectLane: true,
+            canvas: inferenceCanvas,
+            width: sampleWidth,
+            height: sampleHeight,
+          });
+          for (const candidate of probe.candidates ?? []) {
+            if (!candidate.corners?.length) continue;
+            const match = laneOptions.find((option) => laneCandidatesMatch(option.matchingCorners ?? option.corners, candidate.corners));
+            if (match) {
+              const previousSupportCount = match.supportCount;
+              if (!match.seenProbeIndexes.includes(index)) {
+                match.supportCount += 1;
+                match.seenProbeIndexes.push(index);
+                match.matchingCorners = averageLaneCorners(
+                  match.matchingCorners ?? match.corners,
+                  candidate.corners,
+                  previousSupportCount,
+                  match.supportCount,
+                );
+              }
+              if ((Number(candidate.confidence) || 0) > (Number(match.confidence) || 0)) {
+                Object.assign(match, candidate, {
+                  corners: copyData(candidate.corners),
+                  imageUrl,
+                  sourceIndex: index,
+                });
+              }
+            } else {
+              laneOptions.push({
+                ...candidate,
+                corners: copyData(candidate.corners),
+                imageUrl,
+                sourceIndex: index,
+                supportCount: 1,
+                probeCount,
+                seenProbeIndexes: [index],
+                matchingCorners: copyData(candidate.corners),
+              });
+            }
+          }
+        } catch (error) {
+          console.warn(`[ONNX demo] Opening lane scan failed on sample ${index + 1}: ${error.message}`);
+        }
+      }
+
+      laneOptions.sort((a, b) => b.supportCount - a.supportCount
+        || (Number(b.confidence) || 0) - (Number(a.confidence) || 0));
+      if (laneOptions.length === 1) {
+        chosenLane = laneOptions[0];
+      } else if (laneOptions.length > 1) {
+        chosenLane = await requestDetectedLaneChoice(laneOptions);
+        laneChosenByUser = true;
+      }
+    } finally {
+      probeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+      laneSelectionPanel.hidden = true;
+      laneSelectionOptions.replaceChildren();
+    }
+
+    if (chosenLane) {
+      lockedLane = {
+        confidence: chosenLane.confidence,
+        geometrySource: chosenLane.geometrySource,
+        corners: copyData(chosenLane.corners),
+      };
+      activeVideoLaneCorners = lockedLane.corners.map(({ x, y }) => ({ x, y }));
+      activeVideoLaneSource = "locked-detection";
+      laneAnchorFrame = chosenLane.sourceIndex;
+      frameProcessingStatus.textContent = laneOptions.length > 1
+        ? "Lane selected. Processing the rest of the video…"
+        : "One lane detected. Processing the rest of the video…";
+    }
+  }
 
   for (let index = 0; index < times.length; index += 1) {
     const timeSeconds = times[index];
@@ -1371,6 +2161,7 @@ async function detectVideoFrames(file) {
       correction: null,
       laneOverride: Boolean(sharedLaneOverride),
       laneSource: activeVideoLaneSource,
+      processing: true,
     };
     videoFrames.push(frameItem);
     renderFrameList();
@@ -1483,9 +2274,13 @@ async function detectVideoFrames(file) {
       frameItem.result.candidates = [lockedLane];
       frameItem.corners ??= lockedLane.corners.map(({ x, y }) => ({ x, y }));
       frameItem.laneSource ??= "locked-detection";
+      if (laneChosenByUser) keepBallsInsideLane(frameItem.result, lockedLane.corners);
     }
     frameItem.result.health.laneCount = frameItem.result.candidates.length;
     frameItem.result.health.ballCount = frameItem.result.balls.length;
+    frameItem.processing = false;
+    frameItem.originalBaseline = snapshotFrameBaseline(frameItem);
+    if (!lockedLaneBaseline && lockedLane) lockedLaneBaseline = copyData(lockedLane);
     if (selectedVideoFrame === index) refreshSelectedFrameLane();
     renderFrameList();
   }
@@ -1512,6 +2307,7 @@ async function detectVideoFrames(file) {
     });
   }
   if (videoFrames.length && selectedVideoFrame < 0) showVideoFrame(bestLaneFrame >= 0 ? bestLaneFrame : 0);
+  if (videoFrames.length) captureVideoBaseline();
   const successful = videoFrames.filter((frame) => !frame.error).length;
   const inferredCount = videoFrames.filter((frame) => frame.inferenceRan).length;
   const elapsedSeconds = (performance.now() - processingStartedAt) / 1000;
@@ -1532,10 +2328,14 @@ async function detectVideoFrames(file) {
     : adaptiveInferenceMs === null
       ? ` Using the default cadence of every ${inferenceStride} samples.`
       : ` Device-adaptive cadence: every ${inferenceStride} samples after a ${Math.round(adaptiveInferenceMs)} ms median benchmark.`;
-  frameProcessingStatus.textContent = bestLaneFrame >= 0
+  const diagnostics = bestLaneFrame >= 0
     ? `${timingSummary}${cadenceSummary}${pinDeckSummary} The lane is locked from frame ${bestLaneFrame + 1}; positions between detections are estimates.`
     : `${timingSummary}${cadenceSummary}${pinDeckSummary} No lane was detected; set the lane corners manually if needed.`;
-  if (!canRunInference) frameProcessingStatus.textContent = "Video is ready, but local ONNX frame detection is unavailable.";
+  if (!canRunInference) {
+    console.warn("[ONNX demo] Video is ready, but local ONNX frame detection is unavailable.");
+  } else {
+    console.info(`[ONNX demo] ${diagnostics}`);
+  }
 }
 
 function predictBall(history, sampleIndex, timeSeconds, maxGap) {
@@ -1568,23 +2368,17 @@ function predictBall(history, sampleIndex, timeSeconds, maxGap) {
 }
 
 async function uploadVideo(file) {
-  const apiBase = ciclopesApiBaseInput.value.trim().replace(/\/$/, "");
-  if (!apiBase) {
-    uploadStatus.textContent = "Video is ready for local frame detection. Enter the Ciclopes API URL to upload it and send results.";
-    return null;
-  }
-
-  uploadStatus.textContent = `Sending ${file.name} to Ciclopes for storage… Keep the app open until it finishes.`;
-  const videoKey = await uploadVideoToCiclopes(file, apiBase);
-  uploadResult.textContent = JSON.stringify({ file: file.name, videoKey }, null, 2);
-  uploadStatus.textContent = "Video stored by Ciclopes. Sampled frames are being analyzed on this device.";
+  // This demo analyzes frames in the browser and only submits reviewed frame
+  // results. The original clip does not need to be uploaded to cloud storage.
+  const videoKey = `local-${Date.now()}-${crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
+  uploadResult.textContent = JSON.stringify({ file: file.name, videoKey, storage: "local-only" }, null, 2);
+  uploadStatus.textContent = "The clip stays on this device. Sampled frames are being analyzed locally.";
   return videoKey;
 }
 
 async function submitFrameResults(videoKey) {
-  const apiBase = ciclopesApiBaseInput.value.trim().replace(/\/$/, "");
-  if (!apiBase) return null;
-  return submitFrameResultsToCiclopes({ apiBaseUrl: apiBase, videoKey, frames: videoFrames, fps: 30 });
+  if (!ciclopesApiBaseUrl) throw new Error("Ciclopes API URL is not configured.");
+  return submitFrameResultsToCiclopes({ apiBaseUrl: ciclopesApiBaseUrl, videoKey, frames: videoFrames, fps: 30 });
 }
 
 async function processVideo(file) {
@@ -1596,11 +2390,12 @@ async function processVideo(file) {
   uploadedVideoKey = null;
   sendCiclopesAnalysisButton.disabled = true;
   analysisResult.hidden = true;
-  exportShowcaseButton.disabled = true;
-  showcaseStatus.textContent = "";
+  showcaseExportReady = false;
   analysisSummary.replaceChildren();
   uploadResult.textContent = "";
   videoInput.disabled = true;
+  recordStartButton.hidden = false;
+  recordStopButton.hidden = true;
   recordStartButton.disabled = true;
   recordStopButton.disabled = true;
 
@@ -1614,12 +2409,11 @@ async function processVideo(file) {
     if (videoKey) {
       uploadedVideoKey = videoKey;
       uploadResult.textContent = JSON.stringify({ file: file.name, videoKey, sampledFrames: videoFrames.length }, null, 2);
-      sendCiclopesAnalysisButton.disabled = !ciclopesApiBaseInput.value.trim()
-        || !videoFrames.some((frame) => !frame.error && frame.result);
-      if (ciclopesApiBaseInput.value.trim()) {
-        uploadStatus.textContent = "Video stored and frames detected. Review or correct a lane, then send the results to Ciclopes.";
+      updateAnalyzeButton();
+      if (ciclopesApiBaseUrl) {
+        uploadStatus.textContent = "Frames detected locally. Review or correct the lane, then send the results to Ciclopes.";
       } else {
-        uploadStatus.textContent = "Video stored and frames detected. Enter a reachable Ciclopes API URL to enable Ciclopes analysis.";
+        uploadStatus.textContent = "Frames detected locally. Ciclopes analysis is unavailable until an API URL is configured by a developer.";
       }
     }
   } catch (error) {
@@ -1627,6 +2421,10 @@ async function processVideo(file) {
     frameProcessingStatus.textContent = `Could not analyze this video: ${error.message}`;
   } finally {
     videoProcessingInProgress = false;
+    updateFrameSteppers();
+    if (selectedVideoFrame >= 0) {
+      updateBallSeedActions();
+    }
     if (ballReprocessPending && sharedLaneOverride) {
       ballReprocessPending = false;
       await reprocessBallsInsideCorrectedLane().catch((error) => {
@@ -1635,13 +2433,16 @@ async function processVideo(file) {
     }
     videoInput.disabled = false;
     recordStartButton.disabled = false;
+    recordStartButton.hidden = false;
+    recordStopButton.hidden = true;
+    updateTrackingVideoButton();
   }
 }
 
 sendCiclopesAnalysisButton.addEventListener("click", async () => {
   if (!uploadedVideoKey) return;
   sendCiclopesAnalysisButton.disabled = true;
-  sendCiclopesAnalysisButton.textContent = "Sending frame results…";
+  sendCiclopesAnalysisButton.textContent = "Ciclopes is analyzing frames…";
   uploadStatus.textContent = "Sending sampled detections and any lane correction to Ciclopes…";
   try {
     const analysis = await submitFrameResults(uploadedVideoKey);
@@ -1652,54 +2453,116 @@ sendCiclopesAnalysisButton.addEventListener("click", async () => {
       ciclopesAnalysis: analysis,
     }, null, 2);
     analysisResult.hidden = false;
-    exportShowcaseButton.disabled = false;
+    showcaseExportReady = true;
     uploadStatus.textContent = `Ciclopes analyzed ${analysis.ball_points.length} ball positions from the submitted frames.`;
   } catch (error) {
     uploadStatus.textContent = `Ciclopes could not analyze these frames: ${error.message}`;
   } finally {
-    sendCiclopesAnalysisButton.textContent = "Analyze reviewed frames with Ciclopes";
-    sendCiclopesAnalysisButton.disabled = !uploadedVideoKey || !ciclopesApiBaseInput.value.trim();
+    sendCiclopesAnalysisButton.textContent = "Run Ciclopes Analysis";
+    updateAnalyzeButton();
   }
 });
 
-exportShowcaseButton.addEventListener("click", async () => {
-  exportShowcaseButton.disabled = true;
-  showcaseStatus.textContent = "Building a short showcase video from the reviewed frames…";
-  try {
-    const blob = await renderShowcaseVideo();
-    const downloadUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = downloadUrl;
-    link.download = "ciclopes-shot-showcase.webm";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
-    showcaseStatus.textContent = "Showcase video downloaded. It includes up to 12 reviewed frames and a summary end card.";
-  } catch (error) {
-    showcaseStatus.textContent = error.message;
-  } finally {
-    exportShowcaseButton.disabled = false;
-  }
+frameStepperControls.forEach(({ previous, next }) => {
+  previous.addEventListener("click", () => showVideoFrame(selectedVideoFrame - 1));
+  next.addEventListener("click", () => showVideoFrame(selectedVideoFrame + 1));
 });
 
-ciclopesApiBaseInput.addEventListener("input", () => {
-  sendCiclopesAnalysisButton.disabled = !uploadedVideoKey || !ciclopesApiBaseInput.value.trim();
+laneResetButton.addEventListener("click", () => {
+  if (videoFrameBaseline) {
+    invalidateGeneratedTrackingVideo();
+    sharedLaneOverride = null;
+    lockedLane = copyData(lockedLaneBaseline);
+    laneAnchorFrame = laneAnchorFrameBaseline;
+    videoFrames.forEach((frame, index) => {
+      const baseline = videoFrameBaseline[index];
+      if (!baseline) return;
+      frame.corners = copyData(baseline.corners);
+      frame.laneSource = baseline.laneSource;
+      frame.laneOverride = baseline.laneOverride;
+      frame.correction = copyData(baseline.correction);
+      frame.cameraMotion = copyData(baseline.cameraMotion);
+      frame.result.candidates = copyData(baseline.candidates);
+    });
+    if (selectedVideoFrame >= 0) {
+      const frame = videoFrames[selectedVideoFrame];
+      result = frame.result;
+      laneCorners = copyData(frame.corners ?? frame.result.candidates[0]?.corners ?? null);
+      candidateSelect.replaceChildren();
+      frame.result.candidates.forEach((candidate, index) => {
+        candidateSelect.add(new Option(`Lane ${index + 1} (${candidate.confidence.toFixed(2)})`, String(index)));
+      });
+      candidateSelect.disabled = frame.result.candidates.length === 0;
+      correctButton.disabled = !laneCorners;
+      showFrameResult(result, { correction: frame.correction });
+    }
+  } else if (stillLaneBaseline) {
+    result = { candidates: copyData(stillLaneBaseline.candidates), balls: [], health: {} };
+    laneCorners = copyData(stillLaneBaseline.corners);
+    candidateSelect.replaceChildren();
+    result.candidates.forEach((candidate, index) => {
+      candidateSelect.add(new Option(`Lane ${index + 1} (${candidate.confidence.toFixed(2)})`, String(index)));
+    });
+    candidateSelect.disabled = result.candidates.length === 0;
+    correctButton.disabled = !laneCorners;
+    showFrameResult(result);
+  }
+  drawCorners();
+  renderFrameList();
+  setStatus("Lane restored to the original detection.");
+});
+
+ballResetButton.addEventListener("click", () => {
+  if (!videoFrameBaseline) return;
+  invalidateGeneratedTrackingVideo();
+  startingBallSeed = null;
+  ballTrackingApplied = false;
+  showcaseExportReady = false;
+  ballSeedMode = false;
+  ballDrawStart = null;
+  ballBoxDraft = null;
+  videoFrames.forEach((frame, index) => {
+    const baseline = videoFrameBaseline[index];
+    if (!baseline) return;
+    frame.result.balls = copyData(baseline.balls);
+    frame.tracked = baseline.tracked;
+    frame.result.health ??= {};
+    if (baseline.trackingSource === undefined) delete frame.result.health.trackingSource;
+    else frame.result.health.trackingSource = baseline.trackingSource;
+    frame.result.health.ballCount = frame.result.balls.length;
+  });
+  updateBallSeedActions();
+  ballSeedStatus.textContent = "Ball tracking restored to the original detections.";
+  if (selectedVideoFrame >= 0) {
+    result = videoFrames[selectedVideoFrame].result;
+    drawCorners();
+  }
+  renderFrameList();
 });
 
 ballSeedDrawButton.addEventListener("click", () => {
   if (selectedVideoFrame < 0 || videoProcessingInProgress) return;
-  ballSeedMode = !ballSeedMode;
+  ballSeedMode = true;
   ballDrawStart = null;
   ballBoxDraft = null;
-  ballSeedDrawButton.textContent = ballSeedMode ? "Draw a box on the frame…" : "Draw starting ball box";
-  ballSeedStatus.textContent = ballSeedMode
-    ? "Drag a tight rectangle around the ball on this frame. Choose the first frame where it touches the lane."
-    : "Box drawing cancelled.";
-  if (ballSeedMode) preview.scrollIntoView({ block: "center", behavior: "smooth" });
+  ballSeedStatus.textContent = "Drag a tight box around the ball on this frame.";
+  updateBallSeedActions();
+  if (ballSeedMode) ballPreview.scrollIntoView({ block: "center", behavior: "smooth" });
   drawCorners();
 });
 
 ballSeedApplyButton.addEventListener("click", () => {
-  trackFromStartingBallBox();
+  if (ballSeedMode) {
+    ballSeedMode = false;
+    ballDrawStart = null;
+    ballBoxDraft = null;
+    ballSeedStatus.textContent = startingBallSeed
+      ? "Box drawing stopped. Applying the starting box to track the shot…"
+      : "Box drawing cancelled.";
+    updateBallSeedActions();
+    drawCorners();
+  }
+  if (startingBallSeed) trackFromStartingBallBox();
 });
 
 fileInput.addEventListener("change", async () => {
@@ -1714,15 +2577,20 @@ fileInput.addEventListener("change", async () => {
     image.src = objectUrl;
     await image.decode();
     resizeFrame(image.naturalWidth, image.naturalHeight);
-    frameContext.drawImage(image, 0, 0, frameDimensions.width, frameDimensions.height);
+    previewLayers.forEach(({ frameContext, preview }) => {
+      frameContext.drawImage(image, 0, 0, frameDimensions.width, frameDimensions.height);
+      preview.hidden = false;
+    });
     URL.revokeObjectURL(objectUrl);
     laneCorners = null;
     result = null;
+    stillLaneBaseline = { candidates: [], corners: null };
+    laneResetButton.disabled = false;
+    ballResetButton.disabled = true;
     candidateSelect.replaceChildren(new Option("No detected lane", ""));
     candidateSelect.disabled = true;
     correctButton.disabled = true;
     manualButton.disabled = !frameDimensions;
-    preview.hidden = false;
     drawCorners();
     resultOutput.textContent = "Image ready. Checking for the lane automatically…";
     technicalOutput.textContent = `${file.name} (${frameDimensions.width} × ${frameDimensions.height})`;
@@ -1740,6 +2608,7 @@ videoInput.addEventListener("change", () => {
 });
 
 recordStartButton.addEventListener("click", async () => {
+  recordStartButton.disabled = true;
   try {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       throw new Error("This device does not support in-app video recording in the current build.");
@@ -1766,23 +2635,34 @@ recordStartButton.addEventListener("click", async () => {
       cameraStream = null;
       cameraPreview.srcObject = null;
       cameraPreview.hidden = true;
+      recordStartButton.hidden = false;
+      recordStartButton.disabled = true;
+      recordStopButton.hidden = true;
       recordStatus.textContent = "Recording saved. Uploading and analyzing sampled frames…";
       processVideo(shot).finally(() => { recordStatus.textContent = "Recording complete."; });
     }, { once: true });
     recorder.start(250);
-    recordStartButton.disabled = true;
+    recordStartButton.hidden = true;
+    recordStartButton.disabled = false;
+    recordStopButton.hidden = false;
     recordStopButton.disabled = false;
     recordStatus.textContent = "Recording. Frame the lane, then stop recording to upload and analyze the shot.";
   } catch (error) {
     recordStatus.textContent = `Could not start camera: ${error.message}`;
     cameraStream?.getTracks().forEach((track) => track.stop());
     cameraStream = null;
+    recordStartButton.hidden = false;
+    recordStartButton.disabled = false;
+    recordStopButton.hidden = true;
   }
 });
 
 recordStopButton.addEventListener("click", () => {
   if (recorder?.state === "recording") {
     recordStopButton.disabled = true;
+    recordStopButton.hidden = true;
+    recordStartButton.hidden = false;
+    recordStartButton.disabled = true;
     recordStatus.textContent = "Finishing recording…";
     recorder.stop();
   }
@@ -1794,6 +2674,8 @@ async function detectStillFrame() {
   setStatus("Running ONNX Runtime on this device…");
   try {
     result = await runFrameInference();
+    stillLaneBaseline = { candidates: copyData(result.candidates), corners: copyData(result.candidates[0]?.corners ?? null) };
+    laneResetButton.disabled = false;
     candidateSelect.replaceChildren();
     result.candidates.forEach((candidate, index) => {
       const sourceLabel = candidate.geometrySource === "detection-box" ? ", rough box" : "";
@@ -1844,8 +2726,7 @@ correctButton.addEventListener("click", async () => {
       : applyWebLaneCorrection(laneCorners, frameDimensions.width, frameDimensions.height);
     if (selectedVideoFrame >= 0) {
       updateSharedLaneCorners(laneCorners);
-      exportShowcaseButton.disabled = true;
-      showcaseStatus.textContent = "Lane changed. Run Ciclopes analysis again before exporting an updated showcase.";
+      showcaseExportReady = false;
       videoFrames[selectedVideoFrame].correction = correction;
       videoFrames[selectedVideoFrame].corners = laneCorners.map(({ x, y }) => ({ x, y }));
       videoFrames[selectedVideoFrame].laneOverride = true;
