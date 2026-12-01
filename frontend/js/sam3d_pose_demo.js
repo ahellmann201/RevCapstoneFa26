@@ -1,17 +1,10 @@
 const canvas = document.getElementById("pose-stage");
+if (!canvas) throw new Error("SAM pose panel is missing its canvas.");
 const context = canvas.getContext("2d");
-const frameSlider = document.getElementById("pose-frame");
 const frameLabel = document.getElementById("pose-frame-label");
-const frameCountLabel = document.getElementById("pose-frame-count");
-const timeLabel = document.getElementById("pose-time");
 const status = document.getElementById("pose-status");
 const playButton = document.getElementById("pose-play");
-const fileInput = document.getElementById("pose-json-file");
-const fileName = document.getElementById("pose-file-name");
-const resetViewButton = document.getElementById("pose-reset-view");
 const video = document.getElementById("pose-video");
-const videoInput = document.getElementById("pose-video-file");
-const videoName = document.getElementById("pose-video-name");
 
 const BONDS = [
   { a: 69, b: 0, group: "core" },
@@ -31,6 +24,7 @@ const BONDS = [
 ];
 
 const COLORS = { core: "#f5f7f7", left: "#66b2ff", right: "#ff9a47" };
+let videoReady = false;
 const state = {
   frames: [],
   fps: 30,
@@ -39,10 +33,7 @@ const state = {
   yaw: -0.32,
   pitch: 0.12,
   drag: null,
-  lastTick: 0,
-  frameAccumulator: 0,
   animationId: 0,
-  videoObjectUrl: null,
 };
 
 function normalizeData(data) {
@@ -157,110 +148,53 @@ function drawFrame() {
     context.fill();
   }
 
-  const seconds = state.frame / state.fps;
   frameLabel.textContent = `Frame ${state.frame + 1} / ${state.frames.length}`;
-  frameSlider.value = String(state.frame);
-  timeLabel.textContent = `${seconds.toFixed(2)} s`;
 }
 
 function updatePlayButton() {
-  playButton.textContent = state.playing ? "Pause" : "Play";
+  playButton.textContent = state.playing ? "Pause pose" : "Play pose";
   playButton.setAttribute("aria-pressed", String(state.playing));
 }
 
-function tick(now) {
+function tick() {
   if (!state.playing) return;
   if (video.readyState >= 1 && Number.isFinite(video.duration)) {
     state.frame = Math.max(0, Math.min(state.frames.length - 1, Math.floor(video.currentTime * state.fps)));
     drawFrame();
     state.animationId = requestAnimationFrame(tick);
-    return;
   }
-  if (!state.lastTick) state.lastTick = now;
-  state.frameAccumulator += (now - state.lastTick) * state.fps / 1000;
-  state.lastTick = now;
-  if (state.frameAccumulator >= 1) {
-    const steps = Math.floor(state.frameAccumulator);
-    state.frameAccumulator -= steps;
-    state.frame = (state.frame + steps) % state.frames.length;
-    drawFrame();
-  }
-  state.animationId = requestAnimationFrame(tick);
 }
 
-function setData(data, label) {
+function setData(data) {
   const normalized = normalizeData(data);
   state.frames = normalized.frames;
   state.fps = normalized.fps;
   state.frame = 0;
-  state.frameAccumulator = 0;
   state.playing = false;
-  state.lastTick = 0;
   cancelAnimationFrame(state.animationId);
-  frameSlider.max = String(state.frames.length - 1);
-  frameSlider.value = "0";
-  frameCountLabel.textContent = `${state.frames.length} frames · ${state.fps.toFixed(1)} fps`;
-  fileName.textContent = label;
-  status.textContent = `Loaded ${state.frames.length} pose frames. Press Play or scrub to inspect the motion.`;
+  status.textContent = `Pose sample ready (${state.frames.length} frames). Press Play pose to view it.`;
+  playButton.disabled = !videoReady;
   updatePlayButton();
   drawFrame();
 }
 
 playButton.addEventListener("click", () => {
-  if (!state.frames.length) return;
-  if (video.readyState >= 1 && Number.isFinite(video.duration)) {
-    if (video.paused) {
-      if (video.currentTime >= video.duration - 0.03) video.currentTime = 0;
-      video.play().catch((error) => {
-        status.textContent = `Could not play the selected video: ${error.message}`;
-      });
-    } else video.pause();
-    return;
-  }
-  state.playing = !state.playing;
-  state.lastTick = 0;
-  updatePlayButton();
-  if (state.playing) state.animationId = requestAnimationFrame(tick);
-  else cancelAnimationFrame(state.animationId);
+  if (!state.frames.length || video.readyState < 1) return;
+  if (video.paused) {
+    if (video.currentTime >= video.duration - 0.03) video.currentTime = 0;
+    video.play().catch((error) => {
+      status.textContent = `Could not play this shot: ${error.message}`;
+    });
+  } else video.pause();
 });
 
-frameSlider.addEventListener("input", () => {
-  if (!video.paused) video.pause();
-  state.playing = false;
-  state.frame = Number(frameSlider.value);
-  if (video.readyState >= 1 && Number.isFinite(video.duration)) {
-    video.currentTime = Math.min(video.duration, state.frame / state.fps);
-  }
-  updatePlayButton();
-  cancelAnimationFrame(state.animationId);
-  drawFrame();
-});
-
-fileInput.addEventListener("change", async () => {
-  const file = fileInput.files?.[0];
-  if (!file) return;
-  try {
-    setData(JSON.parse(await file.text()), file.name);
-  } catch (error) {
-    status.textContent = `Could not load pose JSON: ${error.message}`;
-  }
-});
-
-videoInput.addEventListener("change", () => {
-  const file = videoInput.files?.[0];
-  if (!file) return;
-  video.pause();
-  if (state.videoObjectUrl) URL.revokeObjectURL(state.videoObjectUrl);
-  state.videoObjectUrl = URL.createObjectURL(file);
-  video.src = state.videoObjectUrl;
-  video.load();
-  videoName.textContent = file.name;
-  status.textContent = "Video loaded. The pose timeline follows the video playback time.";
+video.addEventListener("loadedmetadata", () => {
+  videoReady = true;
+  playButton.disabled = !state.frames.length;
 });
 
 video.addEventListener("play", () => {
   state.playing = true;
-  state.lastTick = 0;
   updatePlayButton();
   cancelAnimationFrame(state.animationId);
   state.animationId = requestAnimationFrame(tick);
@@ -286,12 +220,6 @@ video.addEventListener("ended", () => {
   drawFrame();
 });
 
-resetViewButton.addEventListener("click", () => {
-  state.yaw = -0.32;
-  state.pitch = 0.12;
-  drawFrame();
-});
-
 canvas.addEventListener("pointerdown", (event) => {
   state.drag = { x: event.clientX, y: event.clientY };
   canvas.setPointerCapture(event.pointerId);
@@ -313,7 +241,7 @@ fetch("/sam3d-pose-sample.json")
     if (!response.ok) throw new Error(`Sample data request failed (${response.status}).`);
     return response.json();
   })
-  .then((data) => setData(data, "Using included sample"))
+  .then((data) => setData(data))
   .catch((error) => {
     status.textContent = `Could not load the included pose sample: ${error.message}`;
   });
