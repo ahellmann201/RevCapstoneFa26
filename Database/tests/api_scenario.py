@@ -51,7 +51,14 @@ def run_scenario(usernames):
         assert response.json()["nickname"] == "Updated"
 
         ball = post("/balls", {"ball_name": "Demo Ball", "weight": 14})
-        event = post("/events", {"event_name": "Practice"})
+        event = post("/events", {"event_name": "Practice", "event_date": "2026-12-15"})
+        assert event["event_date"] == "2026-12-15"
+        assert client.post("/events", headers=owner, json={"event_name": "Invalid", "event_date": "2026-02-30"}).status_code == 422
+        assert client.put(f"/events/{event['event_id']}", headers=other, json={"event_name": "Other", "event_date": "2026-12-16"}).status_code == 404
+        response = client.put(f"/events/{event['event_id']}", headers=owner, json={"event_name": "Practice"})
+        assert response.json()["event_date"] == "2026-12-15"
+        response = client.put(f"/events/{event['event_id']}", headers=owner, json={"event_name": "Practice", "event_date": "2026-12-16"})
+        assert response.json()["event_date"] == "2026-12-16"
         session = post("/sessions", {"event_id": event["event_id"], "date_time": "2026-10-29T12:00:00Z",
             "establishment_id": establishment["establishment_id"]})
         game = post("/games", {"session_id": session["session_id"], "game_number": 1})

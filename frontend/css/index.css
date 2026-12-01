@@ -118,3 +118,8 @@ body {
 .week-event { width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
 .week-event:hover { border-color: var(--button-color-1); }
 .week-event:focus-visible { outline: 2px solid var(--button-color-2); outline-offset: -2px; }
+
+.week-date { display: block; font-size: .8rem; font-weight: normal; margin-top: 4px; }
+.week-heading { flex-wrap: wrap; }
+.month-schedule-link { color: var(--app-text); border: 1px solid var(--appearance-outline, #31505a); border-radius: 10px; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.month-schedule-link:hover { border-color: #27b3b0; }

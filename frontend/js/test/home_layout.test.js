@@ -219,3 +219,23 @@ it("saves selected statistics and restores them when the settings are reopened",
     expect(validHomeLayout([{ id: "stats", slot: 0, metrics: [] }])).toBe(false);
     expect(validHomeLayout([{ id: "games", slot: 0, metrics: ["average_score"] }])).toBe(false);
 });
+
+it("returns from tile submenus to the same tile without closing the editor or saving draft choices", () => {
+    localStorage.setItem("revmetrix:home-layout:v1:guest", JSON.stringify([{ id: "stats", slot: 0 }]));
+    initHomeLayout();
+    document.querySelector('[data-home-module="stats"]').click();
+    const option = text => [...document.querySelectorAll("#home-module-options button")].find(button => button.textContent === text);
+    option("Choose statistics").click();
+    const input = document.querySelector('input[value="average_score"]');
+    input.checked = false; input.dispatchEvent(new Event("change"));
+    document.getElementById("back-module-picker").click();
+    expect(option("Change button color")).toBeTruthy();
+    option("Choose statistics").click();
+    expect(document.querySelector('input[value="average_score"]').checked).toBe(true);
+    document.getElementById("back-module-picker").click();
+    option("Change button color").click();
+    document.getElementById("back-module-picker").click();
+    expect(option("Move module")).toBeTruthy();
+    expect(document.getElementById("back-module-picker").hidden).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+});

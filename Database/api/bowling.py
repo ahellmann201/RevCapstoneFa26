@@ -1,4 +1,4 @@
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter
@@ -58,6 +58,15 @@ class EventInput(InputModel):
     start_time: str | None = None
     games_per_session: PositiveNumber = 3
     enabled: bool = True
+
+    event_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @field_validator("event_date")
+    @classmethod
+    def validate_event_date(cls, value):
+        if value is not None:
+            date.fromisoformat(value)
+        return value
 
     @field_validator("event_type")
     @classmethod

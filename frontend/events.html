@@ -19,6 +19,7 @@
             </a>
             <button class="add-establishment" id="add-event" type="button" aria-label="Add event" aria-haspopup="dialog">+</button>
         </header>
+        <section id="monthly-schedule" class="monthly-schedule" aria-label="Monthly schedule"></section>
         <p class="establishments-empty" id="events-empty">No events yet. Use the + button to add your first event.</p>
         <ul class="establishment-list" id="event-list" aria-label="Events"></ul>
         <p class="page-status" id="event-status" role="status"></p>
@@ -45,6 +46,10 @@
                 <label class="establishment-field">Location
                     <select name="location_id" id="event-location"><option value="" data-i18n="Select location">Select location</option></select>
                 </label>
+                <label class="establishment-field">Event date
+                    <input name="event_date" type="date" min="0001-01-01" max="9999-12-31">
+                </label>
+                <p class="schedule-help">Choose a date for a one-time event, or leave it blank to repeat on the selected weekday.</p>
                 <label class="establishment-field">Week Day
                     <select name="week_day">
                         <option value="" data-i18n="Select day">Select day</option>

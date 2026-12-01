@@ -26,9 +26,10 @@
       <section class="week-schedule" aria-labelledby="week-title">
         <header class="week-heading">
           <h2 id="week-title" data-i18n="This Week">This Week</h2>
+          <a href="./events.html" class="month-schedule-link">Plan month</a>
           <span id="week-status" role="status"></span>
         </header>
-        <ol class="week-days" tabindex="0" aria-label="Weekly events, scroll horizontally to see all seven days">
+        <ol class="week-days" tabindex="0" aria-label="This week’s scheduled events">
           <li class="week-day">
             <h3 data-i18n="Monday">Monday</h3>
             <div class="day-events"></div>
@@ -74,7 +75,7 @@
       <h2 id="home-module-title">Choose a module</h2>
       <div id="home-module-options"></div>
       <p id="home-module-message" role="status"></p>
-      <div class="game-setup-actions"><button type="button" id="close-module-picker">Cancel</button></div>
+      <div class="game-setup-actions"><button type="button" id="back-module-picker" hidden>Back</button><button type="button" id="close-module-picker">Close</button></div>
     </dialog>
     <script type="module" src="./js/index.js"></script>
   </body>

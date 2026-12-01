@@ -11,7 +11,10 @@ import navigation from "./navigation.js";
 
 import analysis from "./analysis.js";
 
+import scheduling from "./scheduling.js";
+
 export default {
+    ...scheduling,
     ...analysis,
     ...games,
     ...ciclopes,

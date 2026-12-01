@@ -131,6 +131,7 @@ export function initHomeLayout() {
     const status = editor.querySelector(".home-layout-status");
     const options = document.getElementById("home-module-options");
     const message = document.getElementById("home-module-message");
+    const back = document.getElementById("back-module-picker");
     let editing = new URLSearchParams(window.location.search).get("edit_home") === "1";
     function position(node, entry) {
         const item = moduleDimensions(entry.id, entry.size);
@@ -262,6 +263,7 @@ export function initHomeLayout() {
     }
     editor.querySelector('[data-action="add"]').addEventListener("click", () => choose());
     function choose() {
+        back.hidden = true;
         options.replaceChildren(); message.textContent = "";
         document.getElementById("home-module-title").textContent = "Add a module";
         for (const [id, item] of Object.entries(ITEMS)) {
@@ -272,18 +274,21 @@ export function initHomeLayout() {
                 draft.push({ id, slot }); picker.close(); render();
             }, exists || !fits);
         }
-        picker.showModal();
+        if (!picker.open) picker.showModal();
     }
     function manage(entry) {
+        entry = draft.find(item => item.id === entry.id);
+        back.hidden = true;
         options.replaceChildren(); message.textContent = "";
         document.getElementById("home-module-title").textContent = ITEMS[entry.id].label;
         if (entry.id === "stats") option("Choose statistics", () => chooseStats(entry));
         if (entry.id !== "week") option("Change button color", () => chooseColor(entry.id));
         option("Move module", () => { moving = entry.id; picker.close(); status.textContent = "Tap an empty space to move this module."; render(); });
         option("Remove module", () => { draft = draft.filter((item) => item.id !== entry.id); moving = null; picker.close(); render(); });
-        picker.showModal();
+        if (!picker.open) picker.showModal();
     }
     function chooseStats(entry) {
+        back.hidden = false; back.onclick = () => manage(entry);
         options.replaceChildren(); message.textContent = "Choose one to three statistics.";
         document.getElementById("home-module-title").textContent = "Statistics to show";
         let selected = [...(entry.metrics ?? DEFAULT_STAT_METRICS)];
@@ -317,6 +322,7 @@ export function initHomeLayout() {
         update();
     }
     function chooseColor(id) {
+        back.hidden = false; back.onclick = () => manage({ id });
         options.replaceChildren(); message.textContent = "Choose a color preset from the home page theme.";
         document.getElementById("home-module-title").textContent = "Button color";
         option("Theme default", () => {

@@ -275,6 +275,8 @@ def add_resource_routes(router: APIRouter, resource: Resource):
         user: UserDependency,
     ):
         values = database_values(payload)
+        if resource.table == "events" and "event_date" not in payload.model_fields_set:
+            values.pop("event_date", None)
         if resource.table == "games" and "nickname" not in payload.model_fields_set:
             values.pop("nickname", None)
 

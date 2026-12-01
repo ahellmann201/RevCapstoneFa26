@@ -32,7 +32,7 @@ it("saves only fields in the provided event schema", async () => {
     request.mockResolvedValueOnce({ event_id: 1, event_name: "Singles", event_type: null, location_id: null });
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => expect(document.querySelector(".establishment-card")).not.toBeNull());
-    expect(JSON.parse(request.mock.calls.at(-1)[1].body)).toEqual({ event_name: "Singles", event_type: null, location_id: null, nickname: null, week_day: null, start_time: null, games_per_session: 3, enabled: true });
+    expect(JSON.parse(request.mock.calls.at(-1)[1].body)).toEqual({ event_name: "Singles", event_type: null, location_id: null, nickname: null, week_day: null, start_time: null, event_date: null, games_per_session: 3, enabled: true });
     expect(form.querySelectorAll("[required]")).toHaveLength(1);
     document.querySelector(".establishment-card").click();
     expect(document.getElementById("disable-event").hidden).toBe(false);
@@ -100,4 +100,21 @@ it("shows newly created events before older events regardless of API order", asy
     expect(cards[0].textContent).toContain("Newest league");
     expect(cards[1].textContent).toContain("Middle league");
     expect(cards[2].textContent).toContain("Older league");
+});
+
+it("prefills the selected calendar date and persists a one-time event", async () => {
+    getAuthToken.mockReturnValue("token"); request.mockResolvedValue([]);
+    await import("../events.js");
+    await vi.waitFor(() => expect(document.getElementById("add-event").disabled).toBe(false));
+    const date = document.querySelector(".month-date").dataset.date;
+    document.querySelector(".month-date").click();
+    document.querySelector(".month-agenda button").click();
+    const form = document.getElementById("event-form");
+    expect(form.elements.namedItem("event_date").value).toBe(date);
+    expect(form.elements.namedItem("week_day").disabled).toBe(true);
+    form.elements.namedItem("event_name").value = "Tournament";
+    request.mockResolvedValueOnce({ event_id: 12, event_name: "Tournament", event_date: date });
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(document.querySelector(".month-event")).not.toBeNull());
+    expect(JSON.parse(request.mock.calls.at(-1)[1].body)).toMatchObject({ event_date: date, week_day: null });
 });

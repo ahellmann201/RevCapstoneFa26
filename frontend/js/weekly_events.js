@@ -1,10 +1,20 @@
+import { currentWeek, eventsOnDate, dateKey } from "./event_schedule.js";
 import { listAll } from "./game_persistence.js";
 import { getAuthToken } from "./authentication.js";
 
 export async function loadWeeklyEvents(onSelectEvent = () => {}) {
     const days = [...document.querySelectorAll(".week-day")];
     const status = document.getElementById("week-status");
-    for (const day of days) day.querySelector(".day-events").replaceChildren();
+    const dates = currentWeek();
+    days.forEach((day, index) => {
+        day.dataset.date = dateKey(dates[index]);
+        day.querySelector(".day-events").replaceChildren();
+        day.querySelector(".week-date")?.remove();
+        const label = document.createElement("time"); label.className = "week-date"; label.translate = false;
+        label.dateTime = day.dataset.date;
+        label.textContent = new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: "short", day: "numeric" }).format(dates[index]);
+        day.querySelector("h3").append(label);
+    });
     status.textContent = "";
     if (!getAuthToken()) return;
     status.textContent = "Loading…";
@@ -12,14 +22,8 @@ export async function loadWeeklyEvents(onSelectEvent = () => {}) {
         const events = await listAll("/events");
         if (!getAuthToken()) { status.textContent = ""; return; }
         for (const day of days) {
-            const heading = day.querySelector("h3");
-            const weekday = heading.dataset.i18n || heading.textContent;
             const container = day.querySelector(".day-events");
-            const scheduled = events.filter((event) => event.week_day === weekday
-                && event.enabled !== false && event.enabled !== 0
-                && event.event_type !== "SystemUnassigned")
-                .sort((a, b) => (a.start_time || "99:99").localeCompare(b.start_time || "99:99")
-                    || a.event_name.localeCompare(b.event_name));
+            const scheduled = eventsOnDate(events, dates[days.indexOf(day)]);
             for (const event of scheduled) {
                 const card = document.createElement("button");
                 card.type = "button";

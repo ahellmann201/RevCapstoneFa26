@@ -685,3 +685,10 @@ The Pages site uses `https://api.revmetrix.io`; GitHub Pages does not run Python
 Vite uses relative asset paths, and frontend navigation stays within the repository subdirectory. To preview the built site locally, run `npm run build` then `npm run preview`. Use `npm.cmd` in Windows PowerShell if required.
 
 Ciclopes browser inference is packaged with the frontend. Server-based video upload/analysis still requires a separately deployed HTTPS Ciclopes endpoint and its own CORS configuration; the local `/ciclopes` development proxy does not exist on Pages.
+
+
+## Monthly event scheduling
+
+Open **Events** (or **Plan month** on Home) to browse months, select a date, and choose **Schedule on this date**. Set an event date for a one-time event; leave it empty and choose a weekday for weekly recurrence. Home’s **This Week** lists only occurrences in the current Monday–Sunday week. Existing recurring events are preserved.
+
+Before deploying this version of the bowling API to SQL Server, back up the database and run `Database/scripts/migrate_event_dates.sql` against `revmetrix-26`. This adds nullable `events.event_date DATE`; existing rows stay unchanged. Then rebuild the hosted API and publish the frontend. SQLite adds the column automatically during initialization.

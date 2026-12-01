@@ -147,6 +147,7 @@ def migrate_events(connection):
     for name, definition in {
         "nickname": "TEXT",
         "week_day": "TEXT",
+        "event_date": "TEXT",
         "start_time": "TEXT",
         "games_per_session": "INTEGER NOT NULL DEFAULT 3",
         "enabled": "INTEGER NOT NULL DEFAULT 1",

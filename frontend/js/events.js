@@ -1,6 +1,8 @@
-﻿import { loadNavbar } from "./navbar.js";
+import { loadNavbar } from "./navbar.js";
 import { request } from "./database.js";
 import { getAuthToken } from "./authentication.js";
+
+import { createMonthSchedule } from "./month_schedule.js";
 
 loadNavbar();
 const events = [];
@@ -22,6 +24,15 @@ const add = document.getElementById("add-event");
 const games = form.elements.namedItem("games_per_session");
 let editingId = null;
 let saving = false;
+const calendar = createMonthSchedule(document.getElementById("monthly-schedule"), () => events, {
+    onAdd: date => { openEditor(); form.elements.namedItem("event_date").value = date; updateScheduleMode(); },
+    onEdit: record => openEditor(record),
+});
+function updateScheduleMode() {
+    const dated = Boolean(form.elements.namedItem("event_date").value);
+    form.elements.namedItem("week_day").disabled = dated;
+}
+form.elements.namedItem("event_date").addEventListener("change", updateScheduleMode);
 
 function updateStepper() {
     document.getElementById("decrease-games").disabled = Number(games.value) <= 1;
@@ -65,6 +76,7 @@ function openEditor(record = null) {
     document.getElementById("event-dialog-title").textContent = record ? "Edit Event" : "Add Event";
     apply.textContent = record ? "Apply changes" : "Add";
     updateStepper();
+    updateScheduleMode();
     dialog.showModal();
 }
 add.addEventListener("click", () => openEditor());
@@ -80,6 +92,7 @@ function displayTime(value) {
     return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? "PM" : "AM"}`;
 }
 function render() {
+    calendar.render();
     const activeEvents = events.filter((record) => record.event_type !== "SystemUnassigned" && record.enabled !== false && record.enabled !== 0).sort((a, b) => b.event_id - a.event_id);
     empty.hidden = activeEvents.length > 0;
     list.replaceChildren();
@@ -104,7 +117,7 @@ function render() {
         card.append(heading);
         for (const [label, value] of [
             ["Nickname", record.nickname], ["Type", record.event_type],
-            ["Location", locations.get(record.location_id)], ["Day", record.week_day],
+            ["Location", locations.get(record.location_id)], ["Event date", record.event_date], ["Day", record.event_date ? null : record.week_day],
             ["Start", displayTime(record.start_time)], ["Games per session", record.games_per_session],
         ]) {
             const detail = document.createElement("span");
@@ -140,8 +153,9 @@ form.addEventListener("submit", async (event) => {
     if (!name.value.trim()) name.setCustomValidity("Enter an event name.");
     if (!form.reportValidity()) return;
     const data = new FormData(form);
-    const payload = Object.fromEntries(["event_name", "nickname", "event_type", "week_day", "start_time"]
+    const payload = Object.fromEntries(["event_name", "nickname", "event_type", "week_day", "start_time", "event_date"]
         .map((key) => [key, String(data.get(key) ?? "").trim() || null]));
+    if (payload.event_date) payload.week_day = null;
     const locationChoice = String(data.get("location_id") || "");
     payload.location_id = locationChoice.startsWith("location:") ? Number(locationChoice.split(":")[1]) : null;
     payload.games_per_session = data.get("games_per_session") ? Number(data.get("games_per_session")) : 3;
@@ -192,7 +206,7 @@ confirmDisable.addEventListener("click", async () => {
     if (saving || editingId === null) return;
     const record = events.find((entry) => entry.event_id === editingId);
     const payload = Object.fromEntries([
-        "event_name", "event_type", "location_id", "nickname", "week_day", "start_time", "games_per_session",
+        "event_name", "event_type", "location_id", "nickname", "week_day", "start_time", "games_per_session", "event_date",
     ].filter((key) => record[key] !== undefined).map((key) => [key, record[key]]));
     payload.enabled = false;
     saving = true;

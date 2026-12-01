@@ -106,6 +106,7 @@ BEGIN
     CREATE TABLE events (
         nickname NVARCHAR(100) NULL,
         week_day NVARCHAR(9) NULL,
+        event_date DATE NULL,
         start_time CHAR(5) NULL,
         games_per_session INT NOT NULL DEFAULT 3,
         enabled BIT NOT NULL DEFAULT 1,

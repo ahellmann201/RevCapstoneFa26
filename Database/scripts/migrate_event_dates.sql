@@ -1,0 +1,5 @@
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF COL_LENGTH('dbo.events', 'event_date') IS NULL
+    ALTER TABLE dbo.events ADD event_date DATE NULL;
+COMMIT TRANSACTION;

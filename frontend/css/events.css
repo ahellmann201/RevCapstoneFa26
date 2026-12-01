@@ -39,3 +39,27 @@
 .disable-confirmation { width: min(440px, calc(100% - 32px)); }
 .disable-confirmation h2 { font-size: 1.6rem; line-height: 1.2; }
 .disable-confirmation > p { margin-top: 12px; color: var(--establishment-muted); line-height: 1.6; overflow-wrap: anywhere; }
+
+.monthly-schedule { margin: 24px 0; padding: clamp(12px, 3vw, 24px); border: 1px solid var(--appearance-outline, #31505a); border-radius: 20px; background: var(--appearance-surface, #092b35); color: var(--app-text); }
+.monthly-schedule h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.month-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.month-toolbar h3 { flex: 1; text-align: center; font-size: 1.1rem; }
+.monthly-schedule button { min-height: 44px; border: 1px solid var(--appearance-outline, #31505a); border-radius: 10px; background: var(--appearance-raised, #103440); color: var(--app-text); padding: 8px; font: inherit; cursor: pointer; }
+.monthly-schedule button:focus-visible { outline: 3px solid #27b3b0; outline-offset: 2px; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.month-weekday { text-align: center; font-size: .85rem; padding: 4px 0; overflow-wrap: anywhere; }
+.month-date { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.month-date small { border-radius: 12px; padding: 0 5px; background: #27b3b0; color: #001e26; font-size: .75rem; }
+.month-date[aria-pressed="true"] { background: #27b3b0; color: #001e26; border-color: #27b3b0; }
+.month-date[aria-current="date"] { box-shadow: inset 0 0 0 2px var(--button-color-1, #d06c01); }
+.month-agenda { display: grid; gap: 10px; margin-top: 20px; }
+.month-agenda h3 { font-size: 1rem; }
+.month-event { display: flex; text-align: left; gap: 12px; overflow-wrap: anywhere; }
+.schedule-help { grid-column: 1 / -1; font-size: .9rem; color: var(--appearance-muted, #a6bdc3); }
+
+.month-toolbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto; }
+.month-toolbar button { min-width: 44px; }
+@media (max-width: 480px) {
+    .month-toolbar { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+    .month-toolbar > button:last-child { grid-column: 1 / -1; justify-self: end; }
+}

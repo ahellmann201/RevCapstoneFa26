@@ -23,7 +23,7 @@ it("places active events on their weekday in time order and excludes hidden reco
     await loadWeeklyEvents();
     expect(listAll).toHaveBeenCalledWith("/events");
     expect([...document.querySelectorAll(".week-event h4")].map((el) => el.textContent)).toEqual(["Morning", "Evening"]);
-    expect(document.querySelector("time").textContent).toBe("9:00 AM");
+    expect(document.querySelector(".week-event time").textContent).toBe("9:00 AM");
     expect(document.querySelectorAll(".day-empty")).toHaveLength(6);
 });
 
@@ -46,4 +46,18 @@ it("opens game setup for the tapped event", async () => {
     expect(card.tagName).toBe("BUTTON");
     card.click();
     expect(select).toHaveBeenCalledWith(42);
+});
+
+it("shows dated events only within the actual displayed week", async () => {
+    getAuthToken.mockReturnValue("token");
+    const { currentWeek, dateKey } = await import("../event_schedule.js");
+    const monday = currentWeek()[0];
+    const nextWeek = new Date(monday); nextWeek.setDate(nextWeek.getDate() + 7);
+    listAll.mockResolvedValue([
+        { event_name: "This week", event_date: dateKey(monday), week_day: "Monday" },
+        { event_name: "Next week", event_date: dateKey(nextWeek), week_day: "Monday" },
+    ]);
+    await loadWeeklyEvents();
+    expect([...document.querySelectorAll(".week-event h4")].map(node => node.textContent)).toEqual(["This week"]);
+    expect(document.querySelector(".week-date").dateTime).toBe(dateKey(monday));
 });
