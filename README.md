@@ -5,7 +5,25 @@ bowling games and tracking performance. The frontend uses HTML, CSS, JavaScript,
 Vite, and Capacitor. FastAPI connects to SQL Server for shared use or SQLite for
 local development and integration tests.
 
-## Start the frontend with the shared backend
+## Use the live website
+
+**[Open RevMetrix](https://ahellmann201.github.io/RevCapstoneFa26/index.html)**
+
+The website is hosted on **GitHub Pages**. Open the link on your computer or
+phone; no installation, VS Code, local server, or SSH tunnel is needed to use it.
+
+- **Frontend:** GitHub Pages serves the website. Successful deployments from
+  `main` automatically update the live site.
+- **API and database:** FastAPI and SQL Server run separately on DigitalOcean.
+  Login, saving, and loading shared data require the hosted API to be online.
+- **Ciclopes:** Browser inference is included in the website. Server-based
+  video analysis requires its separately configured Ciclopes service.
+
+Check [API health](https://api.revmetrix.io/health) or
+[database connectivity](https://api.revmetrix.io/health/db) if shared features
+are unavailable. The instructions below are for developing and testing locally.
+
+## Local development: frontend with the shared backend
 
 Install Node.js with npm (development currently uses Node.js 24), then run from
 the repository root in macOS Terminal or Windows PowerShell:
@@ -30,7 +48,8 @@ Use your own checkout path. Open [http://localhost:5173](http://localhost:5173).
 Normal frontend startup calls **https://api.revmetrix.io** and needs no Python,
 database credentials, ODBC driver, or personal SSH tunnel.
 
-The hosted API accepts localhost and private IPv4 frontend origins on port 5173.
+The hosted API accepts the GitHub Pages origin (`https://ahellmann201.github.io`),
+localhost, and private IPv4 frontend origins on port 5173.
 Preview servers on other ports and other public origins need CORS configuration.
 If npm is not recognized, install Node.js and fully reopen VS Code.
 
