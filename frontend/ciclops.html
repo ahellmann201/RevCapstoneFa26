@@ -2,22 +2,78 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#001e26">
     <link rel="icon" href="/icons/revmetrix_logo.png">
+    <link rel="stylesheet" href="/css/game.css">
+    <link rel="stylesheet" href="/css/onnx-demo.css">
     <link rel="stylesheet" href="/css/ciclops.css">
-    <title>Revmetrix | Ciclops</title>
+    <link rel="stylesheet" href="/css/sam3d-pose-demo.css">
+    <title>Revmetrix | Ciclopes</title>
 </head>
-
 <body>
     <navbar></navbar>
+    <main class="game_page ciclops_page onnx-page sam-pose-page">
+        <header class="game_heading">
+            <div>
+                <p class="game_eyebrow">CICLOPES · FORM REPLAY</p>
+                <h1>Bowling form</h1>
+            </div>
+        </header>
 
-    <main class="ciclops_page">
+        <section class="panel lane_panel pose-panel" aria-labelledby="pose-title">
+            <h2 id="pose-title">SAM 3D pose</h2>
+            <p class="pose-intro">
+                Replay the shot beside its 3D pose estimate. Choose a matching video and
+                SAM result to view another shot.
+            </p>
+            <div class="pose-toolbar">
+                <label class="file-picker" for="pose-video-file">
+                    <span>Choose video</span>
+                    <span id="pose-video-name" class="file-name">shot1.mp4</span>
+                </label>
+                <input id="pose-video-file" class="visually-hidden" type="file" accept="video/*">
+                <label class="file-picker" for="pose-json-file">
+                    <span>Choose pose data</span>
+                    <span id="pose-file-name" class="file-name">Sample pose</span>
+                </label>
+                <input id="pose-json-file" class="visually-hidden" type="file" accept="application/json,.json">
+                <button id="pose-play" class="secondary-button" type="button" aria-pressed="false">Play</button>
+                <button id="pose-reset-view" class="secondary-button" type="button">Reset view</button>
+            </div>
 
+            <div class="pose-media-grid">
+                <section class="pose-video-column" aria-label="Source bowling video">
+                    <h3>Shot video</h3>
+                    <video id="pose-video" class="pose-video" src="/sam3d-pose-shot1.mp4" controls playsinline muted preload="metadata"></video>
+                </section>
+                <section class="pose-figure-column" aria-label="SAM pose reconstruction">
+                    <h3>Pose reconstruction</h3>
+                    <div class="pose-stage-wrap">
+                        <canvas id="pose-stage" class="pose-stage" aria-label="Animated 3D bowling pose skeleton"></canvas>
+                        <div class="pose-stage-overlay">
+                            <span id="pose-frame-label">Loading pose…</span>
+                            <span>Drag to rotate</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="pose-timeline">
+                <label class="visually-hidden" for="pose-frame">Shot frame</label>
+                <input id="pose-frame" type="range" min="0" max="0" value="0">
+                <div class="pose-timeline-meta">
+                    <span id="pose-time">0.00 s</span>
+                    <span id="pose-frame-count">0 frames</span>
+                </div>
+            </div>
+            <p id="pose-status" class="status" role="status" aria-live="polite">Loading the sample pose…</p>
+            <p class="pose-note">
+                The sample is saved pose output, not a new inference. SAM joints are 3D estimates,
+                so the reconstruction is shown beside the video rather than overlaid on it.
+            </p>
+        </section>
     </main>
-
     <script type="module" src="/js/ciclops.js"></script>
 </body>
 </html>
