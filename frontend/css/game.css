@@ -4,12 +4,12 @@
     --page-background: var(--bg-color, #001e26);
     --text-color: var(--appearance-text, #f5f7f7);
     --text-on-pin: #ffffff;
-    --text-on-accent: #132c33;
+    --text-on-accent: var(--button-text-on-primary, #132c33);
     --text-light: var(--appearance-text-soft, #d6e2e5);
     --text-muted: var(--appearance-muted, #a6bdc3);
     --text-disabled: #bac9ce;
     --shot-label-color: var(--appearance-label, #c9d2d5);
-    --accent-color: var(--button-color-1, #e79f40);
+    --accent-color: var(--button-color-1, #d06c01);
     --border-color: var(--appearance-outline, #31505a);
     --card-background: var(--appearance-surface, #092b35);
     --frame-current-background: var(--appearance-current, #19363c);

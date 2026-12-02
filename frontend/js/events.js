@@ -1,5 +1,5 @@
 ﻿import { loadNavbar } from "./navbar.js";
-import { request } from "./database.js";
+import { NO_PARENT_ID, request } from "./database.js";
 import { getAuthToken } from "./authentication.js";
 
 loadNavbar();
@@ -49,9 +49,13 @@ function openEditor(record = null) {
             else input.value = value ?? "";
         }
         const select = document.getElementById("event-location");
-        const match = [...establishments.values()].find((entry) => entry.location_id === record.location_id && record.location_id != null);
+        const hasLocation = record.location_id != null
+            && record.location_id !== NO_PARENT_ID;
+        const match = hasLocation
+            ? [...establishments.values()].find((entry) => entry.location_id === record.location_id)
+            : null;
         if (match) select.value = `establishment:${match.establishment_id}`;
-        else if (record.location_id != null) {
+        else if (hasLocation) {
             const value = `location:${record.location_id}`;
             if (![...select.options].some((option) => option.value === value)) {
                 const option = document.createElement("option");
@@ -60,7 +64,7 @@ function openEditor(record = null) {
                 select.append(option);
             }
             select.value = value;
-        }
+        } else select.value = String(NO_PARENT_ID);
     }
     document.getElementById("event-dialog-title").textContent = record ? "Edit Event" : "Add Event";
     apply.textContent = record ? "Apply changes" : "Add";
@@ -143,7 +147,9 @@ form.addEventListener("submit", async (event) => {
     const payload = Object.fromEntries(["event_name", "nickname", "event_type", "week_day", "start_time"]
         .map((key) => [key, String(data.get(key) ?? "").trim() || null]));
     const locationChoice = String(data.get("location_id") || "");
-    payload.location_id = locationChoice.startsWith("location:") ? Number(locationChoice.split(":")[1]) : null;
+    payload.location_id = locationChoice.startsWith("location:")
+        ? Number(locationChoice.split(":")[1])
+        : NO_PARENT_ID;
     payload.games_per_session = data.get("games_per_session") ? Number(data.get("games_per_session")) : 3;
     payload.enabled = true;
     const id = editingId;

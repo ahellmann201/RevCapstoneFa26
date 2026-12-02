@@ -5,6 +5,9 @@ bowling games and tracking performance. The frontend uses HTML, CSS, JavaScript,
 Vite, and Capacitor. FastAPI connects to SQL Server for shared use or SQLite for
 local development and integration tests.
 
+> [!IMPORTANT]
+> **Before deploying code that supports parentless events, sessions, or games, make sure the SQL Server migration has been run.** An authorized database operator must execute [`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql) against the same SQL Server database used by the hosted API. Pushing code or rebuilding the API does not run the migration. SQLite updates itself automatically.
+
 ## Start the frontend with the shared backend
 
 Install Node.js with npm (development currently uses Node.js 24), then run from
@@ -180,9 +183,11 @@ included in client code: never put database credentials or JWT signing secrets i
 
 Existing entities/repositories remain in `Database/`. The current API also uses
 parameterized SQL directly, with separate SQL Server and SQLite syntax where needed.
-Ownership is validated through event → session → game → frame → shot. Shared
-locations are authenticated read-only reference data. Other users' records return
-404; linked-record conflicts return 409. Deletes can cascade to descendants.
+Establishments and events are owned directly; sessions and games also store their
+owner so they remain private when a parent is absent. Frames and shots inherit
+ownership through their game. Shared locations are authenticated read-only
+reference data. Other users' records return 404; linked-record conflicts return
+409. Deletes can cascade to descendants.
 
 ## API documentation and statistics
 
@@ -425,6 +430,27 @@ adds `shots.foul` without deleting records and can be run again safely. Existing
 shots default to no foul; historical fouls cannot be distinguished from gutters.
 For SQLite, rerun `db:test:init` to add the column without resetting your data.
 
+## SQL Server migration for optional event, session, and game parents
+
+The API accepts `-1` for an absent parent and stores that relationship as SQL
+`NULL`. Sessions and games now carry their owner directly so they remain private
+when their event or session parent is absent.
+
+> [!IMPORTANT]
+> **Required for an existing SQL Server database, before deploying the API:** a
+> database administrator or other operator with schema-change permission must
+> back up the database, connect to the same database used by the hosted API in
+> SQL Server Management Studio, Azure Data Studio, or approved SQL tooling, then
+> open and execute
+> [`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql).
+> Committing or deploying the code does not execute this script. Confirm it
+> completes successfully before updating the API. For SQLite, schema
+> initialization performs the equivalent migration automatically.
+
+The migration adds and backfills ownership columns, then makes `games.session_id`
+nullable while preserving existing game rows. See the [server deployment](#server-deployment)
+steps below; this migration is a required pre-deployment step for SQL Server.
+
 ## Server deployment
 
 The server checkout is `/opt/revmetrix/RevCapstoneFa26`. Its Dockerfile and Compose
@@ -432,8 +458,10 @@ files currently live on the server rather than in a fresh clone. Nginx Proxy
 Manager forwards HTTPS `api.revmetrix.io` to `revmetrix-fastapi:8000`; SQL Server
 is on a private Docker network. The API host port remains loopback-only.
 
-An authorized administrator must back up/migrate SQL Server as described above,
-update the server checkout to **main**, and build the image. Using the current
+Before building or deploying, have an authorized administrator run
+[`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql)
+against the hosted API's SQL Server database as described above. Then update the
+server checkout to **main** and build the image. Using the current
 server's older Docker/Compose installation:
 
 ```bash

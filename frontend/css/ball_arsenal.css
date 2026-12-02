@@ -147,9 +147,11 @@ navbar {
 }
 .add_ball_button {
     background-color: var(--button-color-1);
+    color: var(--button-text-on-primary);
     border: 0;
     cursor: pointer;
 }
+.add_ball_button:hover { background-color: var(--button-color-2); }
 
 .ball_list_container {
     position: fixed;
@@ -217,7 +219,7 @@ navbar {
 .ball_expand_button {
     border: 0;
     background-color: var(--button-color-1);
-    color: var(--app-text);
+    color: var(--button-text-on-primary);
     cursor: pointer;
     font-size: 1.5rem;
     padding: 0.5rem;
@@ -398,7 +400,7 @@ navbar {
 }
 .no_balls_add_button {
     background-color: var(--button-color-1);
-    color: var(--app-text);
+    color: var(--button-text-on-primary);
     padding: 0.5rem;
     border: none;
     border-radius: 10px;

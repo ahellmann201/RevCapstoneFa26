@@ -242,12 +242,12 @@
 
 .sidebar_login_button {
     background-color: var(--button-color-1);
-    color: white;
+    color: var(--button-text-on-primary);
     font-weight: bold;
 }
 .sidebar_logout_button {
     background-color: var(--button-color-1);
-    color: white;
+    color: var(--button-text-on-primary);
     font-weight: bold;
 }
 
@@ -457,7 +457,7 @@ navbar {
 
 .popup_primary {
     background: var(--button-color-1);
-    color: var(--off-white);
+    color: var(--button-text-on-primary);
 }
 
 .popup_switch {
@@ -555,6 +555,7 @@ body:has(.auth_popup[open]) {
 
 .log_out_cancel_button {
     background-color: var(--button-color-1);
+    color: var(--button-text-on-primary);
 }
 .log_out_confirm_button {
     background-color: var(--button-color-2);

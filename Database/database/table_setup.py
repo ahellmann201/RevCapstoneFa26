@@ -131,12 +131,17 @@ IF OBJECT_ID('sessions', 'U') IS NULL
 BEGIN
     CREATE TABLE sessions (
         session_id       INT IDENTITY(1,1) PRIMARY KEY,
+        user_id          INT,
         event_id         INT,
         establishment_id INT,
         date_time        DATETIME2,
         opponent         NVARCHAR(255),
         score            INT,
         record           INT,
+
+        CONSTRAINT FK_sessions_user
+            FOREIGN KEY (user_id)
+            REFERENCES users(user_id),
 
         FOREIGN KEY (event_id)
             REFERENCES events(event_id),
@@ -163,12 +168,17 @@ IF OBJECT_ID('games', 'U') IS NULL
 BEGIN
     CREATE TABLE games (
         game_id     INT IDENTITY(1,1) PRIMARY KEY,
-        session_id  INT NOT NULL,
+        user_id     INT,
+        session_id  INT,
         game_number INT NOT NULL,
         nickname NVARCHAR(100) NULL,
         lane_number INT,
         game_score  INT,
         game_result INT,
+
+        CONSTRAINT FK_games_user
+            FOREIGN KEY (user_id)
+            REFERENCES users(user_id),
 
         FOREIGN KEY (session_id)
             REFERENCES sessions(session_id)

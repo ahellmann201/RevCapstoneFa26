@@ -4,6 +4,7 @@
     --lighter-bg-color-2: #254E57;
     --button-color-1: #D06C01;
     --button-color-2: #E79F40;
+    --button-text-on-primary: #132c33;
     --field-color: #f0f0f0;
     --field-entry-color-1: #adadad;
     --field-entry-color-2: #bdbdbd;
@@ -50,7 +51,7 @@ body {
 
 .button_1 {
     background-color: var(--button-color-1);
-    color: var(--off-white);
+    color: var(--button-text-on-primary);
     border: none;
     font-family: 'Jaldi', sans-serif;
 }

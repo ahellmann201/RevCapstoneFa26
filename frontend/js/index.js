@@ -112,11 +112,7 @@ export async function startGame(selectedEventId = null, startNew = false) {
     }
     forceNewGame = startNew || !active || Boolean(active.finishedAt);
     weeklyGame = selectedEventId !== null;
-    if (!getAuthToken()) {
-        sessionStorage.removeItem("pendingGameSetup");
-        window.location.href = forceNewGame || requestedNewGame ? "/game.html?new=1" : "/game.html";
-        return;
-    }
+    sessionStorage.removeItem("pendingGameSetup");
     await gameSetupDialog.showSetup({ eventId: selectedEventId });
 }
 

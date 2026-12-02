@@ -120,7 +120,32 @@ export function initHomeLayout() {
     const grid = document.createElement("div"); grid.className = "home-modules";
     const editor = document.createElement("section"); editor.className = "home-editor";
     editor.setAttribute("aria-label", "Home page layout editor");
-    editor.innerHTML = '<h2>Rearrange Home</h2><p>Slide modules around to rearrange them. Other modules shift out of the way.</p><div class="home-editor-actions"><button type="button" data-action="add">Add Module</button><button type="button" data-action="save">Done</button><button type="button" data-action="cancel">Cancel</button><button type="button" data-action="reset">Reset to Default</button></div><p class="home-layout-status" role="status"></p><div class="home-edit-grid" aria-label="Rearrange home modules"></div>';
+    editor.innerHTML = `
+        <h2>Rearrange Home</h2>
+        <p>Slide modules around to rearrange them. Other modules shift out of the way.</p>
+        <div class="home-editor-actions">
+            <button type="button" class="home-add-module" data-action="add">Add Module</button>
+            <div class="home-editor-form-actions" role="group" aria-label="Layout changes">
+                <div class="home-editor-form-column">
+                    <button type="button" data-action="cancel">Cancel</button>
+                    <button type="button" data-action="reset">Reset to Default</button>
+                </div>
+                <div class="home-editor-form-column">
+                    <button type="button" data-action="save">Done</button>
+                </div>
+            </div>
+        </div>
+        <dialog class="home-reset-dialog" aria-labelledby="home-reset-title" aria-describedby="home-reset-description">
+            <h3 id="home-reset-title">Reset the current layout?</h3>
+            <p id="home-reset-description">This will replace the layout in this editing session with the default arrangement. It will not be saved until you choose Done.</p>
+            <div class="home-reset-dialog-actions">
+                <button type="button" data-action="keep-layout" autofocus>Keep current layout</button>
+                <button type="button" data-action="confirm-reset">Reset layout</button>
+            </div>
+        </dialog>
+        <p class="home-layout-status" role="status"></p>
+        <div class="home-edit-grid" aria-label="Rearrange home modules"></div>
+    `;
     landing.querySelector(".welcome_container").after(editor);
     editor.after(grid);
     const editButton = document.createElement("button");
@@ -129,6 +154,7 @@ export function initHomeLayout() {
     editor.before(editButton);
     const editGrid = editor.querySelector(".home-edit-grid");
     const status = editor.querySelector(".home-layout-status");
+    const resetDialog = editor.querySelector(".home-reset-dialog");
     const options = document.getElementById("home-module-options");
     const message = document.getElementById("home-module-message");
     let editing = new URLSearchParams(window.location.search).get("edit_home") === "1";
@@ -368,7 +394,19 @@ export function initHomeLayout() {
         finally { saving = false; render(); }
     });
     editor.querySelector('[data-action="cancel"]').addEventListener("click", () => { draft = structuredClone(layout); finish(); });
-    editor.querySelector('[data-action="reset"]').addEventListener("click", () => { draft = structuredClone(DEFAULT); moving = null; status.textContent = "Default layout restored. Save to keep it."; render(); });
+    editor.querySelector('[data-action="reset"]').addEventListener("click", () => {
+        if (hydrating || saving) return;
+        resetDialog.showModal();
+    });
+    resetDialog.querySelector('[data-action="keep-layout"]').addEventListener("click", () => resetDialog.close());
+    resetDialog.querySelector('[data-action="confirm-reset"]').addEventListener("click", () => {
+        if (hydrating || saving) return;
+        draft = structuredClone(DEFAULT);
+        moving = null;
+        status.textContent = "Default layout restored. Save to keep it.";
+        resetDialog.close();
+        render();
+    });
     render();
     if (signedIn) void (async () => {
         try {

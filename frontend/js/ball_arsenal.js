@@ -169,7 +169,7 @@ function renderBalls(balls) {
         emptyState.className = "no_balls_container";
 
         const message = document.createElement("p");
-        message.textContent = "Whoops! You have no balls!";
+        message.textContent = "No bowling balls added yet.";
 
         const addButton = document.createElement("button");
         addButton.id = "no-balls-add-button";

@@ -11,7 +11,6 @@
     <navbar></navbar>
     <main class="stats-page">
         <header class="stats-heading">
-            <p class="stats-eyebrow">YOUR GAME HISTORY</p>
             <h1>Bowling Stats</h1>
             <p class="stats-intro">Only finished, valid games count toward your average and highest score. Scoring includes strikes, spares, fouls, and tenth-frame bonuses.</p>
         </header>
@@ -22,7 +21,7 @@
                 <p class="stat-value" id="completed-games">—</p>
                 <p class="stat-caption">finished and valid</p>
             </article>
-            <article class="stat-card stat-card-featured">
+            <article class="stat-card">
                 <p class="stat-label">Average score</p>
                 <p class="stat-value" id="average-score">—</p>
                 <p class="stat-caption">across finished, valid games</p>
@@ -55,20 +54,56 @@
                     <input id="date-to" name="date-to" type="date">
                 </label>
                 <label class="filter-field" for="score-min">Minimum score
-                    <input id="score-min" name="score-min" type="number" min="0" max="300" step="1" inputmode="numeric">
+                    <input id="score-min" name="score-min" type="number" min="0" max="300" step="1" inputmode="numeric" placeholder="N/A">
                 </label>
                 <label class="filter-field" for="score-max">Maximum score
-                    <input id="score-max" name="score-max" type="number" min="0" max="300" step="1" inputmode="numeric">
+                    <input id="score-max" name="score-max" type="number" min="0" max="300" step="1" inputmode="numeric" placeholder="N/A">
                 </label>
-                <label class="filter-field filter-sort" for="game-sort">Sort by
-                    <select id="game-sort" name="sort">
-                        <option value="date-desc">Date: newest first</option>
-                        <option value="date-asc">Date: oldest first</option>
-                        <option value="score-desc">Score: highest first</option>
-                        <option value="score-asc">Score: lowest first</option>
-                    </select>
-                </label>
-                <button class="clear-filters" id="clear-filters" type="button" data-i18n="Clear filters">Clear filters</button>
+                <fieldset class="filter-category-row" aria-labelledby="category-filter-label">
+                    <legend id="category-filter-label" class="visually-hidden">Filter by establishment and event</legend>
+                    <div class="filter-field">
+                        <span>Establishment</span>
+                        <span class="filter-select" data-filter-select>
+                            <button class="filter-select-trigger" type="button" aria-label="Establishment" aria-haspopup="listbox" aria-controls="establishment-filter-options" aria-expanded="false">
+                                <span data-filter-select-label>All establishments</span>
+                            </button>
+                            <div class="filter-select-menu" id="establishment-filter-options" role="listbox" aria-label="Establishment" hidden></div>
+                            <select class="filter-select-native" id="establishment-filter" name="establishment" data-filter-label="Establishment" aria-hidden="true" tabindex="-1">
+                                <option value="">All establishments</option>
+                            </select>
+                        </span>
+                    </div>
+                    <div class="filter-field">
+                        <span>Event</span>
+                        <span class="filter-select" data-filter-select>
+                            <button class="filter-select-trigger" type="button" aria-label="Event" aria-haspopup="listbox" aria-controls="event-filter-options" aria-expanded="false">
+                                <span data-filter-select-label>All events</span>
+                            </button>
+                            <div class="filter-select-menu" id="event-filter-options" role="listbox" aria-label="Event" hidden></div>
+                            <select class="filter-select-native" id="event-filter" name="event" data-filter-label="Event" aria-hidden="true" tabindex="-1">
+                                <option value="">All events</option>
+                            </select>
+                        </span>
+                    </div>
+                </fieldset>
+                <div class="filter-final-row">
+                    <div class="filter-field filter-sort">
+                        <span>Sort by</span>
+                        <span class="filter-select" data-filter-select>
+                            <button class="filter-select-trigger" type="button" aria-label="Sort by" aria-haspopup="listbox" aria-controls="game-sort-options" aria-expanded="false">
+                                <span data-filter-select-label>Date: newest first</span>
+                            </button>
+                            <div class="filter-select-menu" id="game-sort-options" role="listbox" aria-label="Sort games" hidden></div>
+                            <select class="filter-select-native" id="game-sort" name="sort" data-filter-label="Sort by" aria-hidden="true" tabindex="-1">
+                                <option value="date-desc">Date: newest first</option>
+                                <option value="date-asc">Date: oldest first</option>
+                                <option value="score-desc">Score: highest first</option>
+                                <option value="score-asc">Score: lowest first</option>
+                            </select>
+                        </span>
+                    </div>
+                    <button class="clear-filters" id="clear-filters" type="button" data-i18n="Clear filters">Clear filters</button>
+                </div>
             </form>
             <p class="stats-status" id="stats-status" role="status" aria-live="polite">Loading your stats…</p>
             <ol class="recent-games" id="recent-games" aria-label="Completed games"></ol>

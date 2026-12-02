@@ -1,6 +1,7 @@
 /** Shows saved games, calculated scores, and shot-by-shot details. */
 import { loadNavbar } from "./navbar.js";
-import { request } from "./database.js";
+import { NO_PARENT_ID, request } from "./database.js";
+import { translate } from "./language.js";
 
 loadNavbar();
 
@@ -148,6 +149,7 @@ function renderDetail(entry, sessionsById) {
     const metrics = document.createElement("div");
     metrics.className = "game-metrics";
     const facts = [
+        ["Session", session?.session_id == null ? translate("No session") : `#${session.session_id}`],
         ["Date", formatDate(session?.date_time)],
         ["Lane", game.lane_number ?? "—"],
         ["Opponent", session?.opponent || "—"],
@@ -223,7 +225,11 @@ async function loadSelectedGame() {
         }
         for (const shot of shots) frameById.get(shot.frame_id)?.shots.push(shot);
 
-        const session = await request(`/sessions/${encodeURIComponent(game.session_id)}`);
+        const hasSession = game.session_id != null
+            && game.session_id !== NO_PARENT_ID;
+        const session = hasSession
+            ? await request(`/sessions/${encodeURIComponent(game.session_id)}`)
+            : null;
         const result = scoreGame(game, framesByGame);
         if (result.state !== "complete") {
             status.textContent = result.state === "invalid"
@@ -231,7 +237,10 @@ async function loadSelectedGame() {
                 : "This game is still in progress and is not available on the Game Info page.";
             return;
         }
-        renderDetail({ game, result }, new Map([[session.session_id, session]]));
+        const sessionsById = session
+            ? new Map([[session.session_id, session]])
+            : new Map();
+        renderDetail({ game, result }, sessionsById);
         detail.hidden = false;
         status.hidden = true;
     } catch (error) {

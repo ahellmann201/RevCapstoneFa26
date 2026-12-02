@@ -26,6 +26,8 @@
     color: var(--appearance-text, #f5f7f7);
     font: inherit;
 }
+.game-setup .game-no-session-option { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-weight: normal; cursor: pointer; }
+.game-no-session-option input { width: 18px; height: 18px; accent-color: var(--button-color-2); }
 .game-session-choice { margin: 20px 0 0; padding: 0; border: 0; }
 .game-session-choice legend { color: var(--appearance-text-soft, #d6e2e5); font-size: .9rem; font-weight: bold; }
 .game-session-choice p { margin: 8px 0 0; }
@@ -34,6 +36,6 @@
 .game-setup .game-setup-note { font-size: .85rem; }
 .game-setup-actions { display: flex; gap: 10px; margin-top: 24px; }
 .game-setup-actions button { flex: 1; min-height: 48px; padding: 10px; border: 1px solid var(--appearance-outline, #31505a); border-radius: 12px; background: transparent; color: var(--appearance-text-soft, #d6e2e5); font: bold 1rem var(--standard-font-family); cursor: pointer; }
-.game-setup-actions button[type="submit"] { border: 0; background: var(--button-color-1); color: #132c33; }
+.game-setup-actions button[type="submit"] { border: 0; background: var(--button-color-1); color: var(--button-text-on-primary); }
 .game-setup-actions button[type="submit"]:hover { background: var(--button-color-2); }
 .game-setup :focus-visible { outline: 2px solid var(--button-color-2); outline-offset: 4px; }

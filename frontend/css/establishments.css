@@ -2,7 +2,7 @@
 @import "/css/navbar.css";
 
 :root {
-    --establishment-accent: var(--button-color-1, #e79f40);
+    --establishment-accent: var(--button-color-1, #d06c01);
     --establishment-border: none;
     --establishment-muted: var(--appearance-muted, #a6bdc3);
     --establishment-surface: var(--appearance-surface, #092b35);
@@ -51,7 +51,7 @@ body {
     border: none;
     border-radius: 15px;
     background: var(--establishment-accent);
-    color: #132c33;
+    color: var(--button-text-on-primary);
     font: 400 2rem/1 var(--standard-font-family);
     cursor: pointer;
     box-shadow: 0 6px 20px #0006;
@@ -69,7 +69,7 @@ body {
     line-height: 1.6;
 }
 .add-establishment > svg {
-    color: white;
+    color: var(--button-text-on-primary);
 }
 .establishment-card {
     width: 100%;
@@ -143,7 +143,7 @@ body {
 .dialog-actions { display: flex; gap: 10px; margin-top: 24px; }
 .dialog-actions button { flex: 1; min-height: 56px; padding: 12px 16px; border-radius: 15px; font: bold 1.1rem var(--standard-font-family); cursor: pointer; }
 .cancel-establishment { border: 1px solid var(--establishment-border); background: transparent; color: var(--establishment-muted); }
-.apply-establishment { border: 0; background: var(--establishment-accent); color: #132c33; }
+.apply-establishment { border: 0; background: var(--establishment-accent); color: var(--button-text-on-primary); }
 .delete-record {
     width: 100%;
     min-height: 48px;

@@ -217,6 +217,7 @@ function updateShortcutButtons() {
         : Boolean(getShotResult(displayedShotId)?.foul);
     foulButton.setAttribute("aria-pressed", String(displayedFoul));
     gutterButton.setAttribute("aria-pressed", String(selectedShortcut === "gutter"));
+    spareButton.setAttribute("aria-pressed", String(selectedShortcut === "spare"));
     strikeButton.setAttribute("aria-pressed", String(selectedShortcut === "strike"));
 }
 

@@ -1,4 +1,4 @@
-import { request } from "./database.js";
+import { NO_PARENT_ID, request } from "./database.js";
 
 export async function listAll(path) {
     const rows = [];
@@ -14,25 +14,30 @@ const post = (path, body) => request(path, {
     method: "POST", body: JSON.stringify(body),
 });
 
-// Persist each returned ID before making the next request. If a response is
-// lost, the caller blocks retries until database progress has been reconciled.
+// Persist each resolved ID before the next request. If a response is lost, the
+// caller blocks retries until database progress has been reconciled.
 export async function createSavedGame(database, remember) {
     await request("/auth/me");
-    if (!database.eventId) {
-        const event = database.selectedSessionId
-            ? { event_id: database.selectedSessionEventId }
-            : database.selectedEventId
-                ? { event_id: database.selectedEventId }
-                : await post("/game-setup/unassigned-event", {});
-        database.eventId = event.event_id;
+    const selectedSessionId = database.selectedSessionId;
+
+    if (database.eventId == null) {
+        const selectedEventId = selectedSessionId != null
+            && selectedSessionId !== NO_PARENT_ID
+            ? database.selectedSessionEventId ?? NO_PARENT_ID
+            : database.selectedEventId ?? NO_PARENT_ID;
+        database.eventId = selectedEventId;
         remember();
     }
-    if (!database.sessionId) {
-        if (database.selectedSessionId) {
-            database.sessionId = database.selectedSessionId;
+
+    if (database.sessionId == null) {
+        if (selectedSessionId === NO_PARENT_ID) {
+            database.sessionId = NO_PARENT_ID;
+        } else if (selectedSessionId != null) {
+            database.sessionId = selectedSessionId;
         } else {
             const session = await post("/sessions", {
-                event_id: database.eventId, establishment_id: database.selectedEstablishmentId ?? null,
+                event_id: database.selectedEventId ?? NO_PARENT_ID,
+                establishment_id: database.selectedEstablishmentId ?? NO_PARENT_ID,
                 date_time: new Date().toISOString(), opponent: null,
                 score: null, record: null,
             });
@@ -40,6 +45,7 @@ export async function createSavedGame(database, remember) {
         }
         remember();
     }
+
     if (!database.game) {
         database.game = await post("/games", {
             session_id: database.sessionId, game_number: database.selectedGameNumber ?? 1,

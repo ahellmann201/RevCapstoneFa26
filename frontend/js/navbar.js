@@ -95,7 +95,6 @@ export function closeSidebar() {
 
 export function goHome() {window.location.href = "/index.html";}
 export function goToGames() {window.location.href = "/games.html";}
-export function goToStartGame() {window.location.href = "/index.html?start_game=1";}
 export function goToBallArsenal() {window.location.href = "/ball_arsenal.html";}
 export function goToCompareBalls() {window.location.href = "/compare_balls.html";}
 export function goToEstablishments() {window.location.href = "/establishments.html";}
@@ -207,9 +206,6 @@ export function loadNavbar() {
             <div class="sidebar_links">
             <div class="sidebar_section">
                 <button class="home_button sidebar_button" id="home-button" data-i18n="Home">Home</button>
-            </div>
-            <div class="sidebar_section">
-                <button class="sidebar_button" id="start-game-nav-button" data-i18n="Start Game">Start Game</button>
             </div>
             <div class="sidebar_section">
                 <button class="sidebar_button" id="games-button" data-i18n="Games">Games</button>
@@ -377,7 +373,6 @@ export function loadNavbar() {
         document.getElementById("hamburger-button").focus();
     });
     document.getElementById("sidebar-account-settings-button").addEventListener("click", goToAccountSettings);
-    document.getElementById("start-game-nav-button").addEventListener("click", goToStartGame);
     document.getElementById("games-button").addEventListener("click", goToGames);
     const routes = {
         "home-button": "index.html",

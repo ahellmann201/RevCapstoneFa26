@@ -84,7 +84,7 @@ body {
 .quick_links_container > .button_2 {
     border-color: transparent;
     background: var(--button-color-1);
-    color: #132c33;
+    color: var(--button-text-on-primary);
 }
 .quick_links_container > .button_2:hover {
     background: var(--button-color-2);

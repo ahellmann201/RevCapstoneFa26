@@ -172,8 +172,9 @@ WITH RECURSIVE game_numbers(n) AS (
     UNION ALL
     SELECT n + 1 FROM game_numbers WHERE n < 15
 )
-INSERT INTO sessions (event_id, date_time, opponent, score, record)
+INSERT INTO sessions (user_id, event_id, date_time, opponent, score, record)
 SELECT
+    users.user_id,
     (SELECT MIN(event_id) FROM events
      WHERE user_id = users.user_id AND event_name = 'User1 Test Game History'),
     datetime('2026-01-05', printf('+%d days', (game_numbers.n - 1) * 7)),
@@ -198,8 +199,9 @@ WITH RECURSIVE game_numbers(n) AS (
     UNION ALL
     SELECT n + 1 FROM game_numbers WHERE n < 15
 )
-INSERT INTO games (session_id, game_number, lane_number, game_score, game_result)
+INSERT INTO games (user_id, session_id, game_number, lane_number, game_score, game_result)
 SELECT
+    users.user_id,
     sessions.session_id,
     game_numbers.n,
     1 + ((game_numbers.n - 1) % 8),

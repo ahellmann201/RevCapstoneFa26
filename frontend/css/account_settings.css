@@ -48,7 +48,9 @@
 .preferences_field > .preference_row.language-preference,
 .preferences_field > .preference_row.appearance-preference { width: 100%; padding: 0; gap: 0.25rem; align-items: stretch; }
 .preference_row label { align-self: flex-start; width: 100%; text-align: left; font-weight: 700; }
-.preference_row select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 12px; font: inherit; }
+.preference-select { position: relative; width: 100%; }
+.preference-select::after { position: absolute; top: calc(50% - 5px); right: 17px; width: 8px; height: 8px; border-right: 1.5px solid var(--appearance-text-soft, #d6e2e5); border-bottom: 1.5px solid var(--appearance-text-soft, #d6e2e5); content: ""; pointer-events: none; transform: rotate(45deg); }
+.preference_row select { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 8px 44px 8px 12px; border-radius: 12px; font: inherit; }
 
 .fields_container {
     width: 100dvw;
@@ -268,7 +270,7 @@
 }
 
 .mainhand_selection > .hand {
-    color: white;
+    color: var(--button-text-on-primary);
     z-index: 3;
     position: absolute;
     font-size: var(--hand-font-size);
@@ -382,6 +384,7 @@
 }
 .save_display_name {
     background-color: var(--button-color-1);
+    color: var(--button-text-on-primary);
 }
 .save_display_name:disabled {
     color: rgb(12 12 12 / 50%);
@@ -428,9 +431,9 @@
 
 .account_field { background: var(--settings-surface); color: var(--app-text); border: 1px solid var(--appearance-outline, #31505a); }
 .username_disclaimer, .username_field > span { color: var(--settings-muted); }
-body .account_field .display_name_field, body .account_field select { background: var(--appearance-surface, #092b35); color: var(--app-text); border: 1px solid var(--appearance-outline-strong, #52717b); }
+body .account_field .display_name_field, body .account_field select { background-color: var(--appearance-surface, #092b35); color: var(--app-text); border: 1px solid var(--appearance-outline-strong, #52717b); }
 .account_field .mainhand_selector, .account_field .cancel_display_name { background: var(--appearance-raised, #254e57); color: var(--app-text); }
 
 .home-customize-entry { width: 85%; margin: 0 auto 2rem; }
-.home-customize-entry a { display: flex; width: 100%; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px; border-radius: 12px; background: var(--button-color-1); color: var(--off-white); font: bold 1.1rem var(--standard-font-family); text-decoration: none; }
+.home-customize-entry a { display: flex; width: 100%; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px; border-radius: 12px; background: var(--button-color-1); color: var(--button-text-on-primary); font: bold 1.1rem var(--standard-font-family); text-decoration: none; }
 .home-customize-entry a:focus-visible { outline: 2px solid var(--button-color-2); outline-offset: 4px; }

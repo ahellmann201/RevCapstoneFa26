@@ -71,24 +71,28 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE TABLE IF NOT EXISTS sessions (
     session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
     event_id INTEGER,
     establishment_id INTEGER,
     date_time TEXT,
     opponent TEXT,
     score INTEGER,
     record INTEGER,
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
     FOREIGN KEY (event_id) REFERENCES events(event_id),
     FOREIGN KEY (establishment_id) REFERENCES user_establishments(establishment_id)
 );
 
 CREATE TABLE IF NOT EXISTS games (
     game_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id INTEGER NOT NULL,
+    user_id INTEGER,
+    session_id INTEGER,
     game_number INTEGER NOT NULL,
     nickname TEXT,
     lane_number INTEGER,
     game_score INTEGER,
     game_result INTEGER,
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
     FOREIGN KEY (session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
 );
 
@@ -124,6 +128,7 @@ def initialize_schema(connection):
     migrate_user_language(connection)
     migrate_establishments(connection)
     migrate_events(connection)
+    migrate_parentless_record_ownership(connection)
     if not any(row[1] == "foul" for row in connection.execute("PRAGMA table_info(shots)")):
         connection.execute("ALTER TABLE shots ADD COLUMN foul INTEGER NOT NULL DEFAULT 0 CHECK (foul IN (0, 1))")
     connection.commit()
@@ -153,6 +158,148 @@ def migrate_events(connection):
     }.items():
         if name not in columns:
             connection.execute(f"ALTER TABLE events ADD COLUMN {name} {definition}")
+
+
+def migrate_parentless_record_ownership(connection):
+    session_columns = {
+        row[1]
+        for row in connection.execute("PRAGMA table_info(sessions)")
+    }
+    if "user_id" not in session_columns:
+        connection.execute(
+            "ALTER TABLE sessions ADD COLUMN user_id INTEGER REFERENCES users(user_id)"
+        )
+    connection.execute(
+        """
+        UPDATE sessions
+        SET user_id = (
+            SELECT events.user_id
+            FROM events
+            WHERE events.event_id = sessions.event_id
+              AND (
+                  sessions.establishment_id IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM user_establishments
+                      WHERE user_establishments.establishment_id = sessions.establishment_id
+                        AND user_establishments.user_id = events.user_id
+                  )
+              )
+        )
+        WHERE user_id IS NULL AND event_id IS NOT NULL
+        """
+    )
+    connection.execute(
+        """
+        UPDATE sessions
+        SET user_id = (
+            SELECT user_id
+            FROM user_establishments
+            WHERE user_establishments.establishment_id = sessions.establishment_id
+        )
+        WHERE user_id IS NULL
+          AND event_id IS NULL
+          AND establishment_id IS NOT NULL
+        """
+    )
+
+    game_columns = {
+        row[1]: row
+        for row in connection.execute("PRAGMA table_info(games)")
+    }
+    session_id_is_required = bool(game_columns["session_id"][3])
+
+    if "user_id" in game_columns:
+        connection.execute(
+            """
+            UPDATE games
+            SET user_id = (
+                SELECT user_id
+                FROM sessions
+                WHERE sessions.session_id = games.session_id
+            )
+            WHERE user_id IS NULL AND session_id IS NOT NULL
+            """
+        )
+
+    if "user_id" in game_columns and not session_id_is_required:
+        return
+
+    # SQLite cannot drop NOT NULL from an existing column, so preserve game IDs
+    # and child references while rebuilding the table with nullable parents.
+    connection.commit()
+    foreign_keys_enabled = connection.execute("PRAGMA foreign_keys").fetchone()[0]
+    legacy_rename_enabled = connection.execute(
+        "PRAGMA legacy_alter_table"
+    ).fetchone()[0]
+    connection.execute("PRAGMA foreign_keys = OFF")
+    connection.execute("PRAGMA legacy_alter_table = ON")
+
+    try:
+        connection.execute("BEGIN")
+        connection.execute(
+            """
+            CREATE TABLE games_replacement (
+                game_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER REFERENCES users(user_id),
+                session_id INTEGER,
+                game_number INTEGER NOT NULL,
+                nickname TEXT,
+                lane_number INTEGER,
+                game_score INTEGER,
+                game_result INTEGER,
+                FOREIGN KEY (session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
+            )
+            """
+        )
+
+        game_user_id = "games.user_id" if "user_id" in game_columns else "NULL"
+        # A missing legacy session becomes a valid parentless game after upgrade.
+        connection.execute(
+            f"""
+            INSERT INTO games_replacement (
+                game_id,
+                user_id,
+                session_id,
+                game_number,
+                nickname,
+                lane_number,
+                game_score,
+                game_result
+            )
+            SELECT
+                games.game_id,
+                CASE
+                    WHEN users.user_id IS NULL THEN NULL
+                    ELSE COALESCE({game_user_id}, sessions.user_id)
+                END,
+                CASE
+                    WHEN sessions.session_id IS NULL THEN NULL
+                    ELSE games.session_id
+                END,
+                games.game_number,
+                games.nickname,
+                games.lane_number,
+                games.game_score,
+                games.game_result
+            FROM games
+            LEFT JOIN sessions ON sessions.session_id = games.session_id
+            LEFT JOIN users ON users.user_id = COALESCE({game_user_id}, sessions.user_id)
+            """
+        )
+        connection.execute("DROP TABLE games")
+        connection.execute(
+            "ALTER TABLE games_replacement RENAME TO games"
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.execute(
+            f"PRAGMA legacy_alter_table = {int(legacy_rename_enabled)}"
+        )
+        connection.execute(f"PRAGMA foreign_keys = {int(foreign_keys_enabled)}")
 
 
 def migrate_user_language(connection):

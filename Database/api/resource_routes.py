@@ -16,6 +16,8 @@ from Database.database.connection import (
 
 UserDependency = Annotated[UserResponse, Depends(current_user)]
 ResourceId = Annotated[int, Path(ge=1, le=2147483647)]
+# The API uses -1 as its no-parent sentinel; relational columns store SQL NULL.
+NO_PARENT_ID = -1
 
 
 @dataclass
@@ -28,6 +30,7 @@ class Resource:
     direct_owner: bool = False
     references: tuple = ()
     read_only: bool = False
+    no_parent_fields: tuple[str, ...] = ()
 
 
 @contextmanager
@@ -109,8 +112,13 @@ def validate_references(cursor, resource, values, user):
             require_record(cursor, target, value, user)
 
 
-def database_values(payload):
+def database_values(payload, resource=None):
     values = payload.model_dump()
+
+    if resource is not None:
+        for field_name in resource.no_parent_fields:
+            if values.get(field_name) == NO_PARENT_ID:
+                values[field_name] = None
 
     if "pin_leave" in values:
         values["pin_leave"] = sum(
@@ -150,6 +158,10 @@ def add_resource_routes(router: APIRouter, resource: Resource):
 
     def response_from_row(row):
         values = dict(zip(columns, row))
+
+        for field_name in resource.no_parent_fields:
+            if values[field_name] is None:
+                values[field_name] = NO_PARENT_ID
 
         if "pin_leave" in values:
             mask = values["pin_leave"]
@@ -236,7 +248,7 @@ def add_resource_routes(router: APIRouter, resource: Resource):
 
     # body_model is the concrete Pydantic model for this resource.
     def create_item(payload: body_model, user: UserDependency):
-        values = database_values(payload)
+        values = database_values(payload, resource)
 
         if resource.direct_owner:
             values["user_id"] = user.user_id
@@ -274,7 +286,7 @@ def add_resource_routes(router: APIRouter, resource: Resource):
         payload: body_model,
         user: UserDependency,
     ):
-        values = database_values(payload)
+        values = database_values(payload, resource)
         if resource.table == "games" and "nickname" not in payload.model_fields_set:
             values.pop("nickname", None)
 

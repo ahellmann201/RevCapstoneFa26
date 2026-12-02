@@ -3,7 +3,7 @@ import { loadNavbar } from "./navbar.js";
 import { getAuthToken } from "./authentication.js";
 import { listAll } from "./game_persistence.js";
 import { getActiveGameId, getGameState, setGameState } from "./cache.js";
-import { request } from "./database.js";
+import { NO_PARENT_ID, request } from "./database.js";
 import { removeGame } from "./cache.js";
 import { translate } from "./language.js";
 import { getLanguage } from "./language.js";
@@ -57,13 +57,26 @@ function dateLabel(value) {
     return new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
+function hasSession(game) {
+    return game.session_id != null && game.session_id !== NO_PARENT_ID;
+}
+
+function getSessionLabel(game) {
+    if (!hasSession(game)) return translate("No session");
+
+    const session = sessions.get(game.session_id);
+    if (session?.event_id === NO_PARENT_ID) return translate("No event");
+
+    const event = events.get(session?.event_id);
+    return event?.event_name || translate("Unassigned game");
+}
+
 function updateSessionFilterOptions() {
     const selectedGameId = sessionFilter.value;
-    sessionFilter.replaceChildren(new Option("All games", ""));
+    sessionFilter.replaceChildren(new Option(translate("All games"), ""));
     for (const game of games) {
         const session = sessions.get(game.session_id);
-        const event = events.get(session?.event_id);
-        const name = event?.event_name || "Unassigned game";
+        const name = getSessionLabel(game);
         const date = dateLabel(session?.date_time);
         const option = new Option(
             `Game #${game.game_id} · Game ${game.game_number} · ${name} · ${date}`,
@@ -78,13 +91,14 @@ function render() {
     const query = search.value.trim().toLocaleLowerCase();
     const referenceGame = games.find((game) => String(game.game_id) === sessionFilter.value);
     const sessionGames = referenceGame
-        ? games.filter((game) => String(game.session_id) === String(referenceGame.session_id))
+        ? hasSession(referenceGame)
+            ? games.filter((game) => String(game.session_id) === String(referenceGame.session_id))
+            : games.filter((game) => game.game_id === referenceGame.game_id)
         : games;
     list.replaceChildren();
     for (const game of sessionGames) {
         const session = sessions.get(game.session_id);
-        const event = events.get(session?.event_id);
-        const name = event?.event_name || "Unassigned game";
+        const name = getSessionLabel(game);
         const date = dateLabel(session?.date_time);
         if (!`Game #${game.game_id} ${game.game_number} ${game.nickname ?? ""} ${name} ${date}`.toLocaleLowerCase().includes(query)) continue;
         const item = document.createElement("li");
@@ -142,7 +156,16 @@ function render() {
         list.append(item);
     }
     status.textContent = list.children.length
-        ? referenceGame ? `Showing ${list.children.length} ${list.children.length === 1 ? "game" : "games"} from the session of Game #${referenceGame.game_id}.` : ""
+        ? referenceGame
+            ? hasSession(referenceGame)
+                ? translate(
+                    list.children.length === 1
+                        ? "Showing {count} game from the session of Game #{id}."
+                        : "Showing {count} games from the session of Game #{id}.",
+                    { count: list.children.length, id: referenceGame.game_id },
+                )
+                : translate("Showing a game without a session.")
+            : ""
         : games.length ? "No games match your search or session filter." : "No saved games yet. Start a game to get going.";
 }
 search.addEventListener("input", render);

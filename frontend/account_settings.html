@@ -18,14 +18,18 @@
         <div class="account_field preferences_field">
             <div class="preference_row language-preference">
                 <label for="account-language" data-i18n="Language">Language</label>
-                <select id="account-language" data-language-picker></select>
+                <div class="preference-select">
+                    <select id="account-language" data-language-picker></select>
+                </div>
                 <span role="status" data-language-status></span>
             </div>
             <div class="preference_row appearance-preference">
                 <label for="account-theme" data-i18n="Appearance">Appearance</label>
-                <select id="account-theme" data-theme-picker aria-describedby="theme-description">
-                    <option value="auto" data-i18n="Auto">Auto</option><option value="dark" data-i18n="Dark">Dark</option><option value="light" data-i18n="Light">Light</option>
-                </select>
+                <div class="preference-select">
+                    <select id="account-theme" data-theme-picker aria-describedby="theme-description">
+                        <option value="auto" data-i18n="Auto">Auto</option><option value="dark" data-i18n="Dark">Dark</option><option value="light" data-i18n="Light">Light</option>
+                    </select>
+                </div>
                 <small id="theme-description" data-i18n="Saved on this browser, including when logged out.">Saved on this browser, including when logged out.</small>
             </div>
         </div>

@@ -60,7 +60,7 @@ body {
 
 .eyebrow,
 .candidate-row label {
-  color: var(--button-color-1, #e79f40);
+  color: var(--button-color-1, #d06c01);
 }
 
 .candidate-row label {
@@ -88,8 +88,8 @@ body {
   padding: 10px 16px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--button-color-1, #e79f40);
-  color: #132c33;
+  background: var(--button-color-1, #d06c01);
+  color: var(--button-text-on-primary, #132c33);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -144,7 +144,7 @@ body {
 .status {
   min-height: 1.4em;
   margin: 14px 0;
-  color: var(--button-color-1, #e79f40);
+  color: var(--button-color-1, #d06c01);
   line-height: 1.4;
 }
 
@@ -269,7 +269,7 @@ body {
 .technical-details summary { width: fit-content; cursor: pointer; }
 .technical-details pre,
 .upload-result { max-height: 220px; overflow: auto; padding: 12px; border: 1px solid #31505a; border-radius: 10px; background: #001e26; color: #d6e2e5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.analyze-panel > #send-ciclopes-analysis { box-sizing: border-box; display: flex; width: 100%; min-height: 50px; justify-content: center; padding-inline: 22px; background: var(--button-color-1, #e79f40); color: #132c33; }
+.analyze-panel > #send-ciclopes-analysis { box-sizing: border-box; display: flex; width: 100%; min-height: 50px; justify-content: center; padding-inline: 22px; background: var(--button-color-1, #d06c01); color: var(--button-text-on-primary); }
 
 @media (max-width: 520px) {
   .onnx-page { padding: 18px 12px calc(24px + env(safe-area-inset-bottom)); }

@@ -34,7 +34,7 @@ def get_statistics(
     recent_limit: Annotated[int, Query(ge=1, le=100)] = 10,
     recent_offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
 ):
-    # Reuse the same ownership scope as /games, including establishment ownership.
+    # Reuse the same direct ownership scope as /games, including parentless games.
     # Fetch the game hierarchy in one query rather than one query per game.
     with database_cursor() as cursor:
         cursor.execute(
@@ -42,7 +42,7 @@ def get_statistics(
             SELECT r.game_id, session.date_time, f.frame_id, f.frame_number,
                    shot.shot_number, shot.pin_leave, shot.foul
             FROM games AS r
-            JOIN sessions AS session ON session.session_id = r.session_id
+            LEFT JOIN sessions AS session ON session.session_id = r.session_id
             LEFT JOIN frames AS f ON f.game_id = r.game_id
             LEFT JOIN shots AS shot ON shot.frame_id = f.frame_id
             WHERE {games.scope}

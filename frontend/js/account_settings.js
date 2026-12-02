@@ -5,6 +5,8 @@ import * as Database from "./database.js";
 import * as Popups from "./popups.js";
 import { addPfpToContainer } from "./data_handling.js";
 
+const TEXT_SELECTABLE_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password"]);
+
 const cancelDisplayNameButton = document.getElementById("cancel-display-name");
 const saveDisplayNameButton = document.getElementById("save-display-name");
 const displayNameField = document.getElementById("display-name-field");
@@ -19,6 +21,19 @@ const bothHandsUnderlay = document.getElementById("both-hands");
 const rightHandUnderlay = document.getElementById("right-hand");
 const selection = document.getElementById("mainhand-selection");
 
+document.addEventListener("keydown", (event) => {
+    if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
+        || event.key.toLowerCase() !== "a" || event.isComposing) return;
+
+    const field = event.target;
+    const isTextArea = field instanceof HTMLTextAreaElement;
+    const isTextInput = field instanceof HTMLInputElement
+        && TEXT_SELECTABLE_INPUT_TYPES.has(field.type);
+    if (!isTextArea && !isTextInput) return;
+
+    event.preventDefault();
+    field.select();
+});
 
 var mainhand = Database.getCachedMainhand();
 

@@ -5,6 +5,8 @@ import { GuestAccount } from "./defaults/guest_account.js";
 // Use a Symbol so callers can distinguish an unavailable backend from valid
 // values such as null, an empty string, or false.
 export const DB_UNAVAILABLE = Symbol("Database Unavailable");
+// Wire-format sentinel for an optional parent relationship.
+export const NO_PARENT_ID = -1;
 
 // Keep API access behind this module. Page code uses these database functions,
 // while api_client.js owns HTTP details and response handling.

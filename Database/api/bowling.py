@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from Database.database.connection import DB_TYPE
-from Database.api.resource_routes import Resource, add_resource_routes
+from Database.api.resource_routes import NO_PARENT_ID, Resource, add_resource_routes
 from Database.api.resource_routes import UserDependency, ResourceId, database_cursor, require_record
 
 
@@ -22,6 +22,10 @@ PositiveNumber = Annotated[
     Field(ge=1, le=2147483647, strict=True),
 ]
 Pin = Annotated[int, Field(ge=1, le=10, strict=True)]
+ParentId = Annotated[
+    int,
+    Field(ge=NO_PARENT_ID, le=2147483647, strict=True),
+]
 
 
 class InputModel(BaseModel):
@@ -52,7 +56,7 @@ class EstablishmentInput(InputModel):
 class EventInput(InputModel):
     event_name: str = Field(min_length=1, max_length=255)
     event_type: str | None = Field(default=None, max_length=100)
-    location_id: Id | None = None
+    location_id: ParentId | None = None
     nickname: str | None = Field(default=None, max_length=100)
     week_day: Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] | None = None
     start_time: str | None = None
@@ -77,9 +81,8 @@ class EventInput(InputModel):
 
 
 class SessionInput(InputModel):
-    # Required for API ownership, although nullable in the database.
-    event_id: Id
-    establishment_id: Id | None = None
+    event_id: ParentId
+    establishment_id: ParentId | None = None
     date_time: datetime | None = None
     opponent: str | None = Field(default=None, max_length=255)
     score: Number | None = None
@@ -98,7 +101,7 @@ class SessionInput(InputModel):
 
 class GameInput(InputModel):
     nickname: str | None = Field(default=None, max_length=100)
-    session_id: Id
+    session_id: ParentId
     game_number: PositiveNumber
     lane_number: PositiveNumber | None = None
     game_score: int | None = Field(
@@ -211,58 +214,33 @@ events = Resource(
     model=EventInput,
     scope="r.user_id = ?",
     direct_owner=True,
+    no_parent_fields=("location_id",),
     references=(("location_id", locations),),
 )
 
-# Sessions belong to the event's owner. If an establishment is linked,
-# it must also belong to that owner.
-session_ownership = """
-    EXISTS (
-        SELECT 1
-        FROM events AS e
-        WHERE e.event_id = r.event_id
-          AND e.user_id = ?
-          AND (
-              r.establishment_id IS NULL
-              OR EXISTS (
-                  SELECT 1
-                  FROM user_establishments AS ue
-                  WHERE ue.establishment_id = r.establishment_id
-                    AND ue.user_id = e.user_id
-              )
-          )
-    )
-"""
-
+# Direct ownership keeps parentless sessions and games isolated to their user.
 sessions = Resource(
     table="sessions",
     key="session_id",
     path="/sessions",
     model=SessionInput,
-    scope=session_ownership,
+    scope="r.user_id = ?",
+    direct_owner=True,
+    no_parent_fields=("event_id", "establishment_id"),
     references=(
         ("event_id", events),
         ("establishment_id", establishments),
     ),
 )
 
-# Reuse the same session ownership check for descendants.
-# These substitutions use fixed application definitions only.
-owned_session = session_ownership.replace("r.", "s.")
-
 games = Resource(
     table="games",
     key="game_id",
     path="/games",
     model=GameInput,
-    scope=f"""
-        EXISTS (
-            SELECT 1
-            FROM sessions AS s
-            WHERE s.session_id = r.session_id
-              AND ({owned_session})
-        )
-    """,
+    scope="r.user_id = ?",
+    direct_owner=True,
+    no_parent_fields=("session_id",),
     references=(("session_id", sessions),),
 )
 
@@ -271,14 +249,12 @@ frames = Resource(
     key="frame_id",
     path="/frames",
     model=FrameInput,
-    scope=f"""
+    scope="""
         EXISTS (
             SELECT 1
             FROM games AS g
-            JOIN sessions AS s
-              ON s.session_id = g.session_id
             WHERE g.game_id = r.game_id
-              AND ({owned_session})
+              AND g.user_id = ?
         )
     """,
     references=(("game_id", games),),
@@ -300,16 +276,14 @@ shots = Resource(
     key="shot_id",
     path="/shots",
     model=ShotInput,
-    scope=f"""
+    scope="""
         EXISTS (
             SELECT 1
             FROM frames AS f
             JOIN games AS g
               ON g.game_id = f.game_id
-            JOIN sessions AS s
-              ON s.session_id = g.session_id
             WHERE f.frame_id = r.frame_id
-              AND ({owned_session})
+              AND g.user_id = ?
         )
     """,
     references=(
