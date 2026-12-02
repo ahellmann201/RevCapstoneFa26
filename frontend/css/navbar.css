@@ -290,7 +290,7 @@
 .dropdown_arrow {
     fill: var(--field-color);
     stroke: none;
-    height: 100%;
+    height: calc(100% + 5px);
     aspect-ratio: 1/1;
     position: absolute;
     top: 0;
