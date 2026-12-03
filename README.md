@@ -1,684 +1,240 @@
-# RevMetrix
+# RevMetrix developer guide
 
-RevMetrix is a York College of Pennsylvania CS400 capstone project for recording
-bowling games and tracking performance. The frontend uses HTML, CSS, JavaScript,
-Vite, and Capacitor. FastAPI connects to SQL Server for shared use or SQLite for
-local development and integration tests.
+## 1. Project overview
 
-> [!IMPORTANT]
-> **Before deploying code that supports parentless events, sessions, or games, make sure the SQL Server migration has been run.** An authorized database operator must execute [`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql) against the same SQL Server database used by the hosted API. Pushing code or rebuilding the API does not run the migration. SQLite updates itself automatically.
+RevMetrix (RevCapstoneFa26) is a bowling game and performance tracking app. It combines a multi-page web frontend, a FastAPI account and bowling API, SQL Server for shared data, SQLite for local development, and the Ciclopes video-analysis service. Capacitor packages the frontend for Android and iOS.
 
-## Start the frontend with the shared backend
+The main app supports account sign-in, game scoring and saves, events and bowling sessions, ball and establishment records, home-page layouts, translations, and game statistics. The browser ONNX demo lets developers review lane and ball detections from a clip.
 
-Install Node.js with npm (development currently uses Node.js 24), then run from
-the repository root in macOS Terminal or Windows PowerShell:
+## 2. Command reference
 
-**macOS (Terminal)**
+Commands are the quickest way to work in this repository. Each entry includes its working directory and the key prerequisite or side effect. npm commands use the repository root unless another directory is shown. In Windows PowerShell, use `npm.cmd run ...` instead of `npm run ...`. Python commands assume the relevant virtual environment is active.
 
-```bash
-cd /path/to/RevCapstoneFa26
-npm install
-npm run dev
-```
+### Setup and dependencies
 
-**Windows (PowerShell)**
-
-```powershell
-cd C:\SCHOOL\capstone\RevCapstoneFa26
-npm.cmd install
-npm.cmd run dev
-```
-
-Use your own checkout path. Open [http://localhost:5173](http://localhost:5173).
-Normal frontend startup calls **https://api.revmetrix.io** and needs no Python,
-database credentials, ODBC driver, or personal SSH tunnel.
-
-The hosted API accepts localhost and private IPv4 frontend origins on port 5173.
-Preview servers on other ports and other public origins need CORS configuration.
-If npm is not recognized, install Node.js and fully reopen VS Code.
-
-## Run everything locally with SQLite
-
-Install Python 3.10 or newer as well as Node.js. From the repository root:
-
-**macOS (Terminal)**
-
-```bash
-npm run setup
-npm run db:test:init
-npm run dev:full:test
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run setup
-npm.cmd run db:test:init
-npm.cmd run dev:full:test
-```
-
-Setup installs JavaScript dependencies and creates/reuses root `.venv` with
-backend and test dependencies. It does not reset a database. Initialization
-creates or upgrades `test_database/revmetrix_test.db` using the SQLite schema
-and starter locations. The SQLite seed includes sample accounts and balls for testing. You can also
-register your own test account in the UI. SQLite accounts and data are separate from SQL Server.
-
-The combined launcher sets `VITE_API_BASE_URL=/api`. Vite forwards `/api/*` to
-the local FastAPI service on port 8000, so the website uses the local database
-without editing source files. SQLite mode binds to loopback by default.
-Stop both processes with Ctrl+C in the launcher terminal.
-
-## Run the app with Ciclopes
-
-The Ciclopes-enabled launcher closes earlier RevCapstone/Ciclopes listeners on
-the development ports, then starts the frontend, the local database API, and the
-Ciclopes FastAPI service together. Ctrl+C stops all of them:
-
-```bash
-npm run dev:all
-```
-
-This is the one-command local development option. It uses the test database;
-plain `npm run dev` remains frontend-only.
-
-Initialize the local test database first with `npm run db:test:init`. Ciclopes
-needs its own Python 3.11 environment and `.env` configuration; follow
-[`Ciclopes-API/MACOS.md`](Ciclopes-API/MACOS.md). If that environment is outside
-`Ciclopes-API/.venv`, set `CICLOPES_PYTHON` to its Python executable. Vite serves
-the app on port 5173, the database API uses port 8000, and Ciclopes uses port
-8001. Vite forwards `/ciclopes/*` to Ciclopes, so the browser uses the local
-service without entering an API URL.
-
-The checked-in `.env.test` contains **local-only test settings**, including a
-public development signing key. Never use those settings on a public deployment.
-No SQL credentials, SQL Server, system ODBC driver, or SSH tunnel is needed for
-SQLite mode.
-
-**macOS (Terminal)**
-
-```bash
-npm run db:test:status
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run db:test:status
-```
-
-To erase local test records and recreate the test database, stop the app first:
-
-**macOS (Terminal)**
-
-```bash
-npm run db:test:reset
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run db:test:reset
-```
-
-Reset deletes data only at the dedicated local SQLite path. The manager refuses
-other configured paths. `db:test:init` preserves existing records; it applies
-missing establishment columns without deleting the database.
-
-## Current workflows
-
-- Register, log in, log out, and update the display name.
-- Record a guest game locally, including strike, spare, gutter, and foul shortcuts.
-- Use **Next Shot** to confirm shots in browser session storage.
-- Use **Start saved game** to create a database game, or **Save shot** to create
-  it and upload all confirmed shots. Authentication is required for database writes.
-- Reload the saved game URL to retrieve database progress. Cached unuploaded shots
-  remain available in the same browser session. Ambiguous saves block blind retries
-  until progress is reconciled; an uncertain initial game creation may need manual
-  inspection before retrying.
-- Display cumulative scores, including tenth-frame bonus shots, in the scorecard.
-- On Finish, guests can log in/sign up to preserve progress or discard the local
-  game. Signed-in users must upload confirmed shots before finishing.
-- Add and edit owned establishments, including nickname, type, phone, home-house,
-  enabled status, lane count, and address.
-
-Browser caching is **sessionStorage**, not an offline synchronization service.
-Closing the browser session can lose unuploaded progress. Uploaded foul shots retain their **F** marker after reload and credit zero pins. Do not assume unuploaded shots are in SQL Server or SQLite.
-
-Saved game URLs look like `http://localhost:5173/game.html?game_id=6`. Use an ID
-owned by your application account and bookmark it while saved-game browsing is
-unfinished. Application credentials are distinct from database credentials.
-
-The Ball Arsenal lets signed-in users add and delete balls, search by name,
-and filter by weight or core type. Deploy the updated API to enable server-side
-filters on the hosted backend.
-
-The sidebar also contains Events, Sessions, Stats, Ciclops, Smart
-Dot, and Smart Watch destinations. Several are navigation placeholders, not
-complete interfaces. Their presence does not imply the corresponding UI or device
-integration is implemented. Stats calculations exist in the API; the Stats page
-does not yet display them.
-
-## Architecture and API selection
-
-```text
-Normal startup:
-Browser → local Vite frontend → HTTPS api.revmetrix.io
-                                    ↓
-                           Nginx Proxy Manager
-                                    ↓
-                              FastAPI container
-                                    ↓
-                         SQL Server over private Docker network
-
-Combined local startup:
-Browser → Vite /api proxy → local FastAPI → SQLite or SQL Server
-```
-
-`frontend/js/api_client.js` defaults to `https://api.revmetrix.io` and supports a
-non-secret `VITE_API_BASE_URL` override. The combined launcher selects `/api` for
-local development automatically. `npm run dev` (`npm.cmd run dev` on Windows) alone always uses the hosted
-default unless you explicitly provide an override. Vite environment values are
-included in client code: never put database credentials or JWT signing secrets in
-`VITE_*` values. Restart Vite after changing an override.
-
-Existing entities/repositories remain in `Database/`. The current API also uses
-parameterized SQL directly, with separate SQL Server and SQLite syntax where needed.
-Establishments and events are owned directly; sessions and games also store their
-owner so they remain private when a parent is absent. Frames and shots inherit
-ownership through their game. Shared locations are authenticated read-only
-reference data. Other users' records return 404; linked-record conflicts return
-409. Deletes can cascade to descendants.
-
-## API documentation and statistics
-
-- Hosted docs: https://api.revmetrix.io/docs
-- Local docs: http://127.0.0.1:8000/docs when running a local API
-- Health: `/health`; optional database check: `/health/db`
-
-Registration hashes passwords using Argon2. Passwords must have 8–128 characters.
-Login returns a JWT access token with a 30-minute expiry. Protected calls use
-`Authorization: Bearer TOKEN`. In Swagger Authorize, paste the token without quotes
-or the word Bearer. Log in again when changing backends; their signing keys/accounts
-may differ. Browser logout clears local authorization but does not revoke issued tokens.
-
-| Routes | Purpose |
-| --- | --- |
-| `POST /auth/register`, `POST /auth/login` | Application accounts and access tokens |
-| `GET /auth/me`, `PUT /auth/me/display-name` | Authenticated profile |
-| `/balls` | Owned bowling-ball CRUD |
-| `/locations` | Authenticated reads of shared locations |
-| `/establishments`, `/events` | Owned establishment/event CRUD |
-| `/sessions`, `/games`, `/frames`, `/shots` | Owned bowling hierarchy CRUD |
-| `GET /statistics` | Completed-game count, average, high score, and recent games |
-
-Resource lists accept `limit`/`offset` with maximum page size 100. PUT replaces
-editable fields. Statistics accept `recent_limit` from 1 to 100, default 10; it
-limits only the recent list, not all-time totals. Scores are calculated from
-recorded remaining pins, not editable score fields. Incomplete games are excluded;
-invalid games are excluded and counted by `invalid_games`. Empty average/highest
-are null, while completed zero games count normally. Recent games use session date
-descending, then game ID; undated games are last. See [statistics notes](Statistics/README.md).
-
-`/health` requires no database connection. `/health/db` runs SELECT 1 only if enabled
-with `API_ENABLE_DB_HEALTH=true` at startup. A generic 503 means connectivity is
-unavailable; 404 means the optional route is disabled. No raw database errors or
-credentials are returned.
-
-## Password recovery
-
-The login dialog links to **Forgot password?**. Reset emails contain a 15-minute,
-single-use link. The database stores only the token hash. A successful reset
-replaces the password hash and invalidates previously issued access tokens.
-Existing sessions from before this release also need to log in again once.
-
-To enable recovery on the hosted deployment:
-
-1. Back up SQL Server and run `python -m Database.scripts.migrate_password_reset`
-   to preview the migration. Rerun with `--apply` using an authorized database
-   administrator connection to create the table. For SQLite, run `db:test:init`
-   instead; it preserves existing data.
-2. Publish the built frontend over HTTPS, including `reset_password.html` and
-   its assets. Allow the exact frontend origin in the API CORS configuration.
-3. Configure the backend environment and restart the API:
-
-   ```dotenv
-   PASSWORD_RESET_URL=https://your-frontend.example/reset_password.html
-   SMTP_HOST=smtp.your-provider.example
-   SMTP_PORT=465
-   SMTP_FROM=verified-sender@your-domain.example
-   SMTP_USER=your-smtp-login
-   SMTP_PASSWORD=your-smtp-password
-   ```
-
-Use a provider that supports implicit TLS and is reachable from the deployment.
-Keep SMTP credentials in server configuration. Do not use `VITE_*` for secrets.
-Apply request-rate limits at the reverse proxy before enabling public recovery;
-the backend also limits reset emails to one per account every two minutes.
-Recovery requests are unavailable until the reset URL and SMTP settings are set.
-The configured URL must be HTTPS with no query or fragment; the app adds the
-reset token in the fragment so it is not sent in the page request.
-
-`npm run test` exercises recovery using a fake sender and a temporary database.
-The opt-in SQL Server suite uses the same scenario and requires the reset table.
-Verify delivery with a test mailbox after deployment.
-
-## Test and build
-
-After setup, run **all frontend, backend, statistics, and SQLite integration tests**:
-
-**macOS (Terminal)**
-
-```bash
-npm run test
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run test
-```
-
-The runner executes both suites once, streams console messages, shows Python
-warning details, and exits unsuccessfully if either suite fails. It still runs
-the backend tests after frontend failures. Warnings alone do not fail the command.
-
-**macOS (Terminal)**
-
-```bash
-npm run test:frontend
-npm run test:backend
-npm run test:watch
-npm run build
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run test:frontend
-npm.cmd run test:backend
-npm.cmd run test:watch
-npm.cmd run build
-```
-
-`test:js`/`test:python` are aliases for individual suites; `test:all` runs both.
-No running server, SSH tunnel, credentials, or initialized persistent test database
-is needed for tests. Backend unit tests block real pyodbc connections. SQLite
-integration tests create temporary databases and exercise actual registration,
-CRUD, scoring, account isolation, and deletion cascades. SQL Server syntax,
-production constraints, and concurrency still require dedicated SQL Server
-integration verification. Tests do not write to the hosted database.
-
-For manual dependency setup:
-
-**macOS (Terminal)**
-
-```bash
-python3 -m venv .venv
-./.venv/bin/python -m pip install -r requirements-dev.txt
-```
-
-**Windows (PowerShell)**
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-```
-
-Reuse `.venv` if it exists. The development requirements include pyodbc for SQL
-Server mock tests; SQLite runtime itself does not import pyodbc.
-Build type-checks source and emits all 13 HTML pages to root `dist/`, also used
-by Capacitor. Backend test instructions are in [Database/tests/README.md](Database/tests/README.md).
-
-To test against a dedicated remote SQL Server database, follow the [opt-in SQL Server integration instructions](Database/tests/README.md#remote-sql-server-integration-test).
-
-The [integration test guide](Database/tests/README.md) also documents repeatable SQL Server migration checks, a browser foul save/reopen test, and a live recovery email smoke test.
-
-## Optional local SQL Server development
-
-Install [Microsoft ODBC Driver 18](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server)
-as a system dependency. Installing pyodbc with pip does not install this driver.
-Use authorized development credentials in an ignored root `.env`:
-
-```dotenv
-DB_TYPE=sqlserver
-DB_SERVER=127.0.0.1,14330
-DB_NAME=replace_with_database_name
-DB_USER=replace_with_database_user
-DB_PASSWORD="replace_with_database_password"
-JWT_SECRET=replace_with_generated_local_secret
-API_ENABLE_DB_HEALTH=true
-```
-
-Generate a local signing secret (at least 64 characters) and keep it stable:
-
-**macOS (Terminal)**
-
-```bash
-./.venv/bin/python -c "import secrets; print(secrets.token_hex(32))"
-```
-
-**Windows (PowerShell)**
-
-```powershell
-.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
-```
-
-For access to the remote private database, keep an authorized tunnel running:
-
-```bash
-ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:14330:DB_HOST:DB_PORT SSH_USER@SSH_HOST
-```
-
-Replace placeholders with administrator-provided values. The SQL destination is
-reached from the SSH server. Leave the tunnel running and do not expose port 14330.
-
-**macOS (Terminal)**
-
-```bash
-npm run dev:full:real
-```
-
-**Windows (PowerShell)**
-
-```powershell
-npm.cmd run dev:full:real
-```
-
-This starts both local processes and points the frontend at the local SQL-backed API.
-`dev:full` defaults to the same mode. `dev:api`/`dev:python` start only
-the local SQL-backed API; `dev:frontend` starts only Vite. Combined real mode allows
-LAN access unless `-- --local` is supplied. Use `ipconfig`/Vite's Wi-Fi URL to share
-port 5173; campus Wi-Fi/firewalls may block peer devices. The local proxy forwards
-API calls, so participants need not connect directly to port 8000.
-
-## Important SQL Server migration before deploying this merge
-
-The establishment form now uses five additional columns: `nickname`, `type`,
-`phone`, `home_house`, and `enabled`. Fresh schemas include these fields; an
-existing SQL Server database needs the additive migration before the merged API
-is deployed. Back up the intended database and confirm the configured target first.
-
-**macOS (Terminal)**
-
-```bash
-./.venv/bin/python -m Database.scripts.migrate_establishments
-./.venv/bin/python -m Database.scripts.migrate_establishments --apply
-```
-
-**Windows (PowerShell)**
-
-```powershell
-.\.venv\Scripts\python.exe -m Database.scripts.migrate_establishments
-.\.venv\Scripts\python.exe -m Database.scripts.migrate_establishments --apply
-```
-
-The first command only describes the plan. `--apply` adds missing columns in a
-transaction, preserves records, and can be repeated. It requires ALTER permission.
-No schema modification occurs automatically at API startup. SQLite initialization
-handles the equivalent migration with `npm run db:test:init` (`npm.cmd run db:test:init` on Windows).
-
-**Merging/pushing main does not update the running DigitalOcean container or
-apply its database migration.** Until deployment, hosted behavior remains at the
-previous release; new establishment fields will not save through the old API.
-
-## SQL Server migration for saved foul flags
-
-Before deploying this API version, back up SQL Server and run
-[`Database/scripts/migrate_shot_fouls.sql`](Database/scripts/migrate_shot_fouls.sql)
-against the intended database using an authorized SQL administrator. The script
-adds `shots.foul` without deleting records and can be run again safely. Existing
-shots default to no foul; historical fouls cannot be distinguished from gutters.
-For SQLite, rerun `db:test:init` to add the column without resetting your data.
-
-## SQL Server migration for optional event, session, and game parents
-
-The API accepts `-1` for an absent parent and stores that relationship as SQL
-`NULL`. Sessions and games now carry their owner directly so they remain private
-when their event or session parent is absent.
-
-> [!IMPORTANT]
-> **Required for an existing SQL Server database, before deploying the API:** a
-> database administrator or other operator with schema-change permission must
-> back up the database, connect to the same database used by the hosted API in
-> SQL Server Management Studio, Azure Data Studio, or approved SQL tooling, then
-> open and execute
-> [`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql).
-> Committing or deploying the code does not execute this script. Confirm it
-> completes successfully before updating the API. For SQLite, schema
-> initialization performs the equivalent migration automatically.
-
-The migration adds and backfills ownership columns, then makes `games.session_id`
-nullable while preserving existing game rows. See the [server deployment](#server-deployment)
-steps below; this migration is a required pre-deployment step for SQL Server.
-
-## Server deployment
-
-The server checkout is `/opt/revmetrix/RevCapstoneFa26`. Its Dockerfile and Compose
-files currently live on the server rather than in a fresh clone. Nginx Proxy
-Manager forwards HTTPS `api.revmetrix.io` to `revmetrix-fastapi:8000`; SQL Server
-is on a private Docker network. The API host port remains loopback-only.
-
-Before building or deploying, have an authorized administrator run
-[`Database/scripts/migrate_optional_parents.sql`](Database/scripts/migrate_optional_parents.sql)
-against the hosted API's SQL Server database as described above. Then update the
-server checkout to **main** and build the image. Using the current
-server's older Docker/Compose installation:
-
-```bash
-git fetch origin main
-git switch main
-git pull --ff-only origin main
-DOCKER_API_VERSION=1.43 docker build -f Dockerfile.api -t revmetrix-fastapi:dev .
-```
-
-Run the migration using the intended server database credentials, with a login
-authorized for schema changes. Never copy local tunnel settings into the server
-configuration. Only after migration and a successful image build, recreate the API:
-
-```bash
-DOCKER_API_VERSION=1.43 docker-compose -p revmetrix-fastapi -f docker-compose.fastapi.yml up -d --no-deps --force-recreate api
-```
-
-The Dockerfile must install `requirements-sqlserver.txt` and copy `Database/` and
-`Statistics/`. Compose references a prebuilt image, so `docker-compose build` skips
-it. Keep environment files out of the image. Verify health, authenticated saves,
-establishments, and statistics after updating. The older .NET API container remains
-available, but the public API hostname forwards to FastAPI.
-
-## Repository layout
-
-```text
-frontend/                 HTML pages, CSS, public assets, JavaScript and JS tests
-Database/api/             FastAPI routes and validation
-Database/database/        Connections, SQL Server/SQLite schemas, SQLite seed data
-Database/entities/        Domain data classes
-Database/repositories/    Existing SQL Server repositories
-Database/scripts/         Explicit schema and database lifecycle utilities
-Database/tests/           Unit, schema, scoring, and isolated SQLite API tests
-Statistics/               Pure scoring/statistics calculations
-scripts/commands/         Development, test, build, and diagnostic launchers
-test_database/            Generated local SQLite data, ignored by Git
-legacy/                   Earlier API/SQLite starter and superseded game scripts
-android/, ios/            Capacitor platform projects
-dist/                     Generated frontend build, ignored by Git
-```
-
-Generated Gradle caches and build reports are ignored. Historical duplicate game
-scripts are archived under `legacy/frontend-game/`; active game persistence lives
-in `frontend/js/game_persistence.js`. The old `npm run cap` command was removed in
-favor of the direct package scripts above. Root `.env`, `.venv`, and `node_modules`
-stay local. Never commit real credentials, tokens, private keys, or database files.
-
-## Remaining work and troubleshooting
-
-Remaining work includes frontend statistics integration, saved-game browsing,
-remote SQL Server integration tests, video analysis/mobile
-validation, rate limiting, password recovery, and token revocation. Imported
-Ciclopes notes/platform scaffolding do not mean end-to-end inference works.
-
-| Problem | Check |
-| --- | --- |
-| npm is not recognized | Install Node.js and reopen VS Code. |
-| API test dependencies missing | Run setup or install requirements-dev.txt in root .venv. |
-| Test database missing | Run db:test:init before starting dev:full:test. |
-| Changes seem saved to the wrong database | Check the launcher mode; normal dev uses hosted API, dev:full:test uses local SQLite. |
-| Establishments return 422 or 503 on hosted API | Deploy the merged backend and apply the SQL Server migration first. |
-| Protected calls return 401 | Log in again with that backend's application account. |
-| CORS failure | Use port 5173 and an allowed origin; configure others explicitly. |
-| Uncertain shot save | Reload/reconcile before resubmitting; do not blindly duplicate writes. |
-| Empty statistics | Only complete legal games count; Stats UI is still a placeholder. |
-| jsdom navigation messages in tests | The simulated browser does not navigate; inspect the test results separately. |
-
-### Interface language
-
-Choose Language in the sidebar or Account Settings. English, Spanish, French,
-German, and Simplified Chinese are available. Guests keep their choice on this device. Signed-in users save their choice to
-users.main_language and restore it after login or on another device. It applies to translated navigation, form labels, and page controls.
-User-entered names and records keep their original text. Some generated messages
-and server errors currently remain in English.
-
-The frontend includes ball comparison, event archives, game details, a statistics
-page, and the home page weekly event schedule. Run the frontend with your usual
-development command. The updated backend must also be deployed for the new
-game-setup and event-location endpoints.
-
-
-Before deploying the account-language update to SQL Server, back up the database
-and apply Database/scripts/migrate_user_language.sql using an administrator.
-It adds main_language NVARCHAR(10) NOT NULL DEFAULT 'en' and restricts it to the
-five supported language codes. Existing accounts start in English.
-Apply this migration before rebuilding/restarting the API.
-SQLite initialization upgrades existing users tables without resetting records.
-The authenticated PUT /auth/me/language endpoint accepts
-{"main_language": "es"} and updates only the current account.
-
-### Mobile navigation
-
-The home page weekly schedule scrolls vertically. On the game lane, swipe left
-to confirm and advance the current shot using the same save flow as Next Shot.
-Swipe right to review an earlier shot. While reviewing, swipe left to move
-forward through recorded shots and return to the current shot. Previous Shot
-and Next Shot buttons remain available. Swiping does not finish or leave a game.
-The scorecard keeps native horizontal scrolling.
-
-### Responsive layout
-
-At viewport widths of 1100 CSS pixels or more, navigation stays visible in a
-256-pixel left sidebar. Narrower windows use the hamburger drawer with a backdrop,
-Escape-to-close, and keyboard focus containment. The active page is highlighted.
-Lists and account settings adapt to the available width, and the wide game page
-places its controls beside the lane. Shrinking the window restores the mobile
-layout without reloading or clearing game state.
-
-### Games navigation
-
-Games lists all of the signed-in user's saved games with event/date context and
-a search field. Selecting a game opens its saved scorecard for viewing or
-continuing. Start Game opens the home page's event/establishment setup and starts
-a fresh game. The menu omits the placeholder Sessions, Ciclops, Smart Dot, and
-Smart Watch destinations.
-
-
-### Interface translations
-
-The shared language layer translates page text, buttons, titles, placeholders,
-and accessibility labels automatically, including content added after loading.
-It preserves the original English text when switching languages and leaves form
-values, native language names, and elements marked `translate="no"` untouched.
-No interface text or user records are sent to a translation service.
-
-When adding or changing wording, add its English key and all five language values
-in `frontend/js/translations.js`. Existing wording needs no per-element attributes.
-Use `{name}` or `{count}` placeholders for changing messages; preserve placeholder
-names in every language. Mark user-supplied names and other record values with
-`translate="no"`, even if they happen to match interface words such as “Save”.
-Existing `data-i18n` attributes remain supported.
-
-Run `npm run check:translations` (Windows: `npm.cmd run check:translations`) to
-find static page wording without dictionary coverage. Dynamic messages need
-matching dictionary entries and regression tests. Unknown wording remains in
-English until its translations are provided; it is not machine-translated.
-
-
-### Game nicknames and home-page layouts
-
-On **Games**, use the pencil button to name a saved game (up to 100 characters).
-Clear the nickname to restore its game-number label. Nicknames appear in the
-saved-game list and game details and are included in game searches. Only the
-owning account may rename a game; nicknames do not affect scores or statistics.
-
-In **Account Settings → Edit Home Page**, choose modules and save the layout.
-Signed-in users save through `GET/PUT /auth/me/home-layout`, so their layout loads
-on other devices. Guests use browser storage. Failed server saves leave the
-editor open for retry; they are not reported as saved. Layouts are validated for
-known modules, duplicates, grid bounds and overlapping cells.
-
-SQL Server requires `Database/scripts/migrate_game_nicknames_home_layouts.sql`
-**before deploying the updated API**. Back up the target database, then run this
-idempotent migration using an authorized database administrator. It adds:
-
-| Table | Field | SQL Server type / purpose |
+| Command | Run from | What it does |
 | --- | --- | --- |
-| games | nickname | NVARCHAR(100), nullable |
-| user_home_layouts | user_id | INT, primary key and foreign key to users |
-| user_home_layouts | layout_version | INT, currently 1 |
-| user_home_layouts | layout_json | NVARCHAR(MAX), validated JSON module positions |
-| user_home_layouts | updated_at | DATETIME2, server-generated UTC time |
+| `npm install` | Repository root | Installs JavaScript dependencies; requires Node.js/npm and network access, and creates or updates `node_modules/`. |
+| `npm run setup` | Repository root | Installs npm and root Python development/SQL Server dependencies and creates or reuses `.venv`; requires Python 3.10+ and does not initialize the database. |
+| `npm run setup:dev:all` | Repository root | Prepares root and Ciclopes dependencies, creates Ciclopes `.env` if missing, and initializes SQLite; requires Python 3.10+ and model access still needs configuration. |
+| `source .venv/bin/activate` (PowerShell: `.\.venv\Scripts\Activate.ps1`) | Repository root | Activates the root Python environment for manual Python commands; requires setup and affects only the current shell. |
+| `python3.11 -m venv .venv` | `Ciclopes-API/` | Creates the native macOS Ciclopes environment; requires Python 3.11. |
+| `source .venv/bin/activate` | `Ciclopes-API/` | Activates the Ciclopes environment for the current shell. |
+| `python -m pip install -r requirements-macos.txt` | `Ciclopes-API/` | Installs native macOS model dependencies; requires the activated environment and network access. |
+| `cp -n .env.example .env` | `Ciclopes-API/` | Creates a Ciclopes config file only if absent; edit it to add credentials and model access. |
 
-The separate preferences table stores one layout per user; `users.user_id` is
-unchanged. The API sends `layout_json` as a JSON array, while SQL Server stores
-its serialized text. Layout rows cascade when a user is deleted.
+### Starting and stopping services
 
-For an existing local SQLite test database, `npm run db:test:init` (Windows:
-`npm.cmd run db:test:init`) applies the additive schema updates without resetting
-records. Restart the local API afterward. Remote SQL Server tests now require
-this migration as well; regular `npm test` uses isolated local/mocked databases.
+| Command | Run from | What it does |
+| --- | --- | --- |
+| `npm run dev` | Repository root | Starts Vite on port 5173 with the hosted API as the default; requires npm dependencies, listens on all interfaces, and app saves may write to the shared API. |
+| `npm run dev:host` | Repository root | Starts Vite with explicit host binding on port 5173; requires npm dependencies. |
+| `npm run dev:frontend` | Repository root | Starts only Vite through the project launcher; accepts local/LAN host flags and requires npm dependencies. |
+| `npm run dev:frontend -- --local` / `npm run dev:frontend -- --lan` | Repository root | Starts only Vite bound to loopback or the LAN, respectively. |
+| `npm run dev:full:test` | Repository root | Starts Vite and FastAPI using SQLite on ports 5173/8000; requires root `.venv`, `.env.test`, and an initialized DB, and writes local test data. Stop with Ctrl+C. |
+| `npm run dev:full` / `npm run dev:full:real` | Repository root | Starts Vite and FastAPI against configured SQL Server; requires root `.venv`/`.env` and ODBC Driver 18, may write real DB data, and defaults to LAN binding. |
+| `npm run dev:full:real -- --local` | Repository root | Runs the SQL Server stack bound to loopback; still may write real DB data. |
+| `npm run dev:api` / `npm run dev:python` / `npm run dev:api -- --local` / `npm run dev:python -- --local` | Repository root | Starts only the SQL Server API on port 8000; defaults to LAN and the `-- --local` forms bind loopback, requires SQL config/ODBC Driver 18, and may write real DB data. |
+| `npm run dev:all` | Repository root | Starts Vite, SQLite FastAPI, and Ciclopes on ports 5173/8000/8001; requires root `.venv`, `.env.test`, initialized SQLite, and Ciclopes setup, writes local DB data, and stops prior recognized project listeners. |
+| `npm run dev:ciclopes` | Repository root | Starts the same three services with SQL Server by default; requires root SQL config and Ciclopes setup, closes prior recognized listeners, and may write real DB data. |
+| Ctrl+C | Service terminal | Stops services started in that terminal; no separate root stop script exists. |
+| `python main.py` | `Ciclopes-API/` | Starts standalone Ciclopes on port 8000; requires dependencies, config, and model access, and conflicts with RevMetrix FastAPI on that port. |
+| `docker compose up --build` | `Ciclopes-API/` | Builds and starts the Ciclopes GPU stack; requires Docker Compose, NVIDIA host setup, and Ciclopes config. |
+| `docker compose down` | `Ciclopes-API/` | Stops and removes the Ciclopes Compose services and network. |
 
+### Frontend, build, and local API checks
 
-### Rearranging the home page
+| Command | Run from | What it does |
+| --- | --- | --- |
+| `npm run build` | Repository root | Type-checks and builds the multi-page frontend into `dist/`, replacing prior build output. |
+| `npm run preview` | Repository root | Serves the existing `dist/` build; build first, and note it does not start an API. |
+| `npm run check:translations` | Repository root | Checks static interface text and language dictionaries without changing files. |
+| `npm run api:check:test` | Repository root | Checks local test-mode API health at port 8000; the API must already run with `.env.test` and DB health enabled. |
+| `npm run api:check` | Repository root | Checks real-mode config and local API health; requires the API to be running and SQL settings present. |
+| `npm run status` | Repository root | Reports local tool, dependency, config-file, and SQLite DB presence without printing env values or changing data. |
 
-Hold a home widget or an empty home area for about half a second to enter
-rearrange mode. You can also select **Edit Home Page** on Home or in Account
-Settings. Slide tiles into different spots; neighboring tiles shift live to make room
-while you drag. Near the screen edges, dragging scrolls the page.
+### Database initialization, migrations, and inspection
 
-Use **Add Module** in the top toolbar to add a widget to the next available
-spot. Tap a tile for move/remove options, or use the arrow keys on a focused tile. **Done** saves through the existing account
-layout API (or browser storage for guests). **Cancel** discards the draft;
-invalid drops and interrupted drags do not change the saved layout. Reduced
-motion preferences turn off the tile animation. No database migration is needed
-for these interaction changes.
+| Command or file | Run from | What it does |
+| --- | --- | --- |
+| `npm run db:test:init` | Repository root | Creates/upgrades `test_database/revmetrix_test.db` and applies repeatable seed data; requires root `.venv`/`.env.test` and preserves existing rows. |
+| `npm run db:test:status` | Repository root | Checks local SQLite tables, integrity, and foreign keys without changing data; requires root `.venv` and initialized DB. |
+| `python -m Database.scripts.migrate_establishments` | Repository root | Previews establishment columns to add without connecting to a database. |
+| `python -m Database.scripts.migrate_establishments --apply` | Repository root | Adds missing SQL Server establishment columns; requires root `.env`, ODBC Driver 18, and ALTER permission, and changes the selected schema. |
+| `python -m Database.scripts.migrate_password_reset` | Repository root | Prints the password-reset table definition without changing the schema. |
+| `python -m Database.scripts.migrate_password_reset --apply` | Repository root | Creates SQL Server password-reset storage; requires root `.env`, ODBC Driver 18, and schema permission, and changes the selected schema. |
+| `Database/scripts/migrate_optional_parents.sql` | Authorized SQL Server client | Backfills parentless-session/game ownership and makes game session links nullable; changes target schema and data. |
+| `Database/scripts/migrate_event_details.sql` | Authorized SQL Server client | Adds event details and scheduling fields to the target schema. |
+| `Database/scripts/migrate_game_nicknames_home_layouts.sql` | Authorized SQL Server client | Adds game nicknames and the user home-layout table. |
+| `Database/scripts/migrate_shot_fouls.sql` | Authorized SQL Server client | Adds `shots.foul` with existing shots defaulted to not-foul. |
+| `Database/scripts/migrate_user_language.sql` | Authorized SQL Server client | Adds and constrains `users.main_language`. |
 
+SQL migration files are manual database-client operations, not shell commands. Back up and confirm the selected SQL Server database before applying any of them; API startup does not run SQL Server migrations.
 
-Stats, Games, and Ball Arsenal widgets have a corner resize handle in rearrange
-mode. Drag outward to expand into a two-by-two preview, or inward to return to a
-compact shortcut. The handle also supports arrow keys (right/down expands,
-left/up compacts). Stats shows completed games, average and highest score; Games
-shows recent saved games; Ball Arsenal shows up to three saved balls. Selecting
-a widget opens its full page. Guests see a sign-in message instead of private
-data, and failed loads show an error rather than made-up statistics.
+### Capacitor and mobile development
 
-Widget size is saved as an optional `size` value (`small`/`large`) within the
-existing layout JSON. Deploy the updated API before saving expanded layouts;
-no SQL schema migration is needed. Older layouts without sizes remain valid.
+After root npm dependencies are installed, build the web app before syncing or running a native target.
 
+| Command | Run from | What it does |
+| --- | --- | --- |
+| `npm install` | `Ciclopes-API/mobile/capacitor-plugin/` | Installs local plugin dependencies and runs its prepare/build script; requires npm and network access. |
+| `npm run build` | `Ciclopes-API/mobile/capacitor-plugin/` | Builds the local plugin TypeScript package into `dist/`; requires the plugin npm dependencies. |
+| `npx cap sync android` | Repository root | Copies `dist/` and updates Android Capacitor plugins; requires a successful build and Android toolchain, and updates native project files. |
+| `npx cap open android` | Repository root | Opens the Android native project; requires Android Studio or a configured native IDE. |
+| `npx cap run android` | Repository root | Syncs, builds, and installs on an available Android device/emulator; requires Android SDK tooling. |
+| `npx cap sync ios` | Repository root | Copies `dist/` and updates iOS Capacitor plugins; requires a successful build and macOS tooling. |
+| `npx cap open ios` | Repository root | Opens the iOS project in Xcode; requires macOS and Xcode. |
+| `npx cap run ios` | Repository root | Syncs, builds, and installs on an iOS target; requires Xcode and a simulator/device. |
 
-The merged account settings support **Auto** appearance, which follows the
-system light/dark setting. Home widgets also support theme color presets through
-the tile options; their preset names are validated and saved alongside sizes in
-the existing layout JSON. Custom colors preserve readable text in both themes.
+### Ciclopes model export and API actions
 
-The shared game-start dialog can continue a recent matching session or start a
-new session. The Games page can filter games by another game's session, while
-retaining nicknames, rename/delete controls, and search. The shared dialog also
-participates in automatic interface translations, including its dynamic content.
+| Command or action | Run from | What it does |
+| --- | --- | --- |
+| `python scripts/export_mobile_onnx.py --imgsz 640` | `Ciclopes-API/` | Exports ONNX and stages/replaces the Android plugin model asset; requires Ciclopes Python/model dependencies and writes model files. |
+| `POST /videos/upload?folder=videos` | Ciclopes Swagger `/docs` | Uploads an original clip to RevMetrix storage; requires `API_BASE`, `API_USERNAME`, and `API_PASSWORD` and performs a remote write. |
+| `POST /laneballs/run` | Ciclopes Swagger `/docs` | Runs server-side YOLO lane/ball analysis for a stored video key. |
+| `POST /fourdbody/run` | Ciclopes Swagger `/docs` | Runs server-side SAM 3D Body analysis for a stored video key and gated model access. |
+| `POST /agg/run` | Ciclopes Swagger `/docs` | Runs both server-side analysis pipelines for a stored video key. |
+| `POST /laneballs/frame-results` | Ciclopes Swagger `/docs` | Analyzes client detections without rerunning YOLO; an optional save name stores the result, and the ONNX demo uses this route. |
 
+### Tests and verification
 
-To choose a Stats widget's content, enter rearrange mode, select the Stats tile,
-and choose **Choose statistics**. Select one to three metrics, apply the choices,
-then select **Done** to save the layout. Available metrics are completed games,
-average score, highest score, latest completed-game score, and invalid games.
-The default remains completed games, average, and highest score. Selections are
-stored in the Stats layout entry's optional `metrics` list; existing layouts
-retain their defaults. This requires deploying the updated API, with no SQL
-schema migration. The full statistics page is unchanged.
+| Command | Run from | What it does |
+| --- | --- | --- |
+| `npm run test` / `npm run test:all` | Repository root | Runs translation coverage, frontend tests, and backend tests; requires npm dependencies and root development Python packages. |
+| `npm run test:frontend` / `npm run test:js` | Repository root | Runs translation coverage and frontend tests. |
+| `npm run test:backend` / `npm run test:python` / `npm run test:database` | Repository root | Runs Python tests under `Database/tests`; requires root `.venv` and development requirements. |
+| `npm run test:watch` | Repository root | Runs frontend tests in Vitest watch mode; stop with Ctrl+C. |
+| `python -m Database.tests.browser_smoke foul` | Repository root | Runs the optional Playwright foul-save browser smoke test using temporary SQLite; requires Playwright/Chromium and free ports 5173/8000. |
+| `python -m Database.tests.sqlserver_integration --config "$HOME/revmetrix-sql-test.env"` | Repository root | Runs the opt-in SQL Server scenario against `revmetrix_integration_test`; requires a dedicated DB and outside-repository config with `DB_SERVER`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`, plus ODBC Driver 18, and may leave records if interrupted. |
+| `python -m Database.tests.sqlserver_integration --config "$HOME/revmetrix-sql-test.env" --check-migrations` | Repository root | Checks migrations only against an empty disposable integration DB with schema-change permission; the transaction rolls back. |
+| `python -m Database.tests.browser_smoke email --api https://api.revmetrix.io --page https://YOUR-FRONTEND/reset_password.html --username recovery_test_demo --email YOUR-TEST-INBOX` | Repository root | Runs a live email recovery check for a dedicated account and inbox; prompts for credentials and **changes that account's password**. |
+
+Backend fixtures still include JWT expectations while the current API uses device-scoped opaque tokens; these test commands are present, but their passing status is unknown.
+
+### Cleanup and legacy maintenance
+
+| Command | Run from | What it does |
+| --- | --- | --- |
+| `npm run clean` | Repository root | Removes generated `dist/` and test/Python caches; requires Node.js and preserves local databases, dependencies, and virtual environments. |
+| `npm run db:test:reset` | Repository root | **Deletes all local test DB rows** and recreates schema/seed data; stop the app first and requires root `.venv`/`.env.test`. |
+| `npm run legacy:api` | Repository root | Starts the older SQLite API; requires root `.venv`/`.env.test` and is incompatible with the current frontend login. |
+| `npm run legacy:db:init` | Repository root | Initializes the legacy starter SQLite database; requires the root Python environment. |
+| `npm run legacy:db:reset` | Repository root | **Deletes and recreates the legacy starter DB**; requires root `.venv` and does not reset the current `test_database/revmetrix_test.db`. |
+
+## 3. Architecture and request flow
+
+### Main application
+
+The browser loads from Vite at port 5173. By default, the frontend API client calls `https://api.revmetrix.io`; the hosted FastAPI service reads and writes SQL Server. In local test mode, the browser calls Vite's `/api` proxy, which forwards to FastAPI on port 8000 and the SQLite file `test_database/revmetrix_test.db`.
+
+<pre><code>Browser → Vite :5173 → hosted FastAPI → SQL Server
+Browser → Vite :5173 → /api proxy → local FastAPI :8000 → SQLite
+Browser → Vite :5173 → /ciclopes proxy → Ciclopes :8001
+</code></pre>
+
+The ONNX demo in `frontend/onnx-demo.html` samples frames and runs browser inference locally. After review/correction, it sends compact frame results to Ciclopes without uploading the original clip. Separate server-side upload and analysis operations use RevMetrix storage and model pipelines; see their entries in Command reference and inspect request models in Ciclopes `/docs`.
+
+### Bowling sessions and authentication sessions
+
+A **bowling session** is a database record in `sessions` that groups bowling context such as event, establishment, date, opponent, and games. An **authentication session** is the browser or native app sign-in: the client sends a device ID and opaque bearer token, stored against the account in `clients`. Logging out clears the device token. Sign-in state is separate from bowling records and does not create or finish a bowling session.
+
+## 4. Repository map
+
+| Path | Purpose |
+| --- | --- |
+| `frontend/` | HTML pages, CSS, browser JavaScript, public assets, and frontend tests. |
+| `Database/api/` | Current FastAPI routes for auth, bowling records, password recovery, home layout, and statistics. |
+| `Database/database/` | SQL Server and SQLite schemas, SQLite compatibility upgrades/seeds, and connection code. |
+| `Database/entities/`, `Database/repositories/` | Domain entities and repository modules. |
+| `Database/scripts/` | SQLite lifecycle helpers and explicit SQL Server migrations. |
+| `Database/tests/` | Unit, API, SQLite integration, SQL Server, and browser smoke scenarios. |
+| `Statistics/` | Pure score/statistics calculations; see [Statistics/README.md](Statistics/README.md). |
+| `Ciclopes-API/` | Separate analysis API, inference code, model config, and video utilities. |
+| `Ciclopes-API/mobile/` | Browser integration docs and Android bridge/plugin. |
+| `scripts/` | Root launch, setup, build, diagnostics, translation, and database scripts. |
+| `android/`, `ios/` | Capacitor native projects; `dist/` is their web asset source. |
+| `capacitor.config.ts`, `vite.config.js` | Capacitor app identity/web directory; Vite pages, server, and API proxies. |
+| `package.json`, `requirements*.txt` | npm scripts/dependencies and Python dependency manifests. |
+| `legacy/` | Superseded API, SQLite starter, and frontend game code. |
+
+## 5. Setup and configuration
+
+### Prerequisites and local setup
+
+Use Node.js 20+ and npm. The root API and test tools use Python 3.10+; the native macOS Ciclopes guide uses Python 3.11. A local SQL Server connection needs Microsoft ODBC Driver 18. Native Capacitor builds need the matching Android or iOS toolchain; iOS requires macOS/Xcode.
+
+The root has no `.env.example`. The tracked `.env.test` configures local SQLite and is used by test-mode launchers. Create an ignored root `.env` for local SQL Server settings. The separate Ciclopes service uses `Ciclopes-API/.env`, with names and defaults documented in [Ciclopes-API/.env.example](Ciclopes-API/.env.example). Never put secrets in the README or Vite-prefixed values.
+
+### Configuration variables
+
+- **Root API/DB:** `DB_TYPE`, `DB_PATH`, `DB_SERVER`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `API_ENABLE_DB_HEALTH`. Real SQL Server mode needs the four connection values and ODBC Driver 18.
+- **Password recovery:** `PASSWORD_RESET_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` in the root API environment.
+- **Frontend/launchers:** `VITE_API_BASE_URL`, `VITE_CICLOPES_API_BASE`, `VITE_PORT`, `CICLOPES_PORT`, `CICLOPES_PYTHON`, and diagnostic override `CAP_API_URL`. Vite-prefixed values ship in browser code and cannot hold secrets.
+- **Ciclopes:** `API_BASE`, `API_USERNAME`, `API_PASSWORD`, `VERIFY_API`, `VERIFY_PRESIGNED`, `PRESIGN_TTL_SECONDS`, `HF_TOKEN`, `SAM3D_BODY_HF_REPO_ID`, `LANE_BALL_BATCH_SIZE`, `SAM3D_BODY_BATCH_SIZE`, `MAX_VIDEO_FRAMES`, `MAX_VIDEO_DIMENSION`, `LANE_BALL_MAX_VIDEO_DIMENSION`, `FORCE_LANE_BALL_START_FRAME`, and `MULTI_GPU`. Compose reads `COMPOSE_FILE`/`COMPOSE_PROFILES`; process environment controls `CICLOPES_CORS_ORIGINS`. The macOS guide mentions `INFERENCE_DEVICE`, but current source does not consume it.
+- The current RevMetrix API uses device-scoped opaque bearer tokens; it does not read `JWT_SECRET`.
+
+SQLite schema updates and seed data are applied by the database initialization command above. SQL Server schema changes are explicit; API startup does not apply SQL migrations.
+
+## 6. Developer guide by component
+
+### Frontend
+
+Pages and CSS live under `frontend/`; browser modules and tests are in `frontend/js/`. The API request layer is `api_client.js`/`database.js`, saved game writes are orchestrated in `game_persistence.js`, and translation dictionaries live under `frontend/js/translations/`. Pending game work uses browser `sessionStorage` and is not an offline sync queue.
+
+### RevMetrix API and database
+
+The current API starts in `Database/api/main.py`. Route modules own validation and account scoping; schema sources are `Database/database/table_setup.py` for SQL Server and `Database/database/sqlite_schema.py` for SQLite. Update both schemas plus route models/queries when changing persisted fields. Existing SQL Server databases need the matching explicit migration. Backend guidance: [Database/tests/README.md](Database/tests/README.md).
+
+### Scoring and statistics
+
+Pure calculations are in `Statistics/statistics_calculations.py`; the authenticated endpoint is in `Database/api/statistics.py` and the UI in `frontend/js/stats.js`. See [Statistics/README.md](Statistics/README.md).
+
+### Ciclopes
+
+Ciclopes is a separate FastAPI service. `src/modules/` contains routes; `core/InferenceEngine/` and `core/LaneBalls/` contain the server pipeline. The browser demo uses local ONNX inference and sends reviewed results to the Ciclopes frame-results route. Server-side upload and model routes are separate. Ciclopes docs: [service guide](Ciclopes-API/README.md), [macOS setup](Ciclopes-API/MACOS.md), and [frame-results contract](Ciclopes-API/mobile/frame-results-api.md).
+
+### Capacitor
+
+`capacitor.config.ts` sets app ID `com.revmetrix.app`, app name `Revmetrix`, and web directory `dist`. The local `@revmetrix/ciclopes-lane-analysis` plugin has Android support; the browser demo uses the web inference path. Capacitor has no custom npm alias; use the CLI commands listed above.
+
+## 7. Common developer workflows
+
+- **Run locally with SQLite:** use the setup, DB initialization, and test-mode full-stack entries in Command reference, in that order.
+- **Frontend work:** use the frontend-only server for hosted API access, or the local SQLite stack when account/game data is needed; edit pages, styles, and modules under `frontend/`.
+- **Backend change:** use the local SQLite stack, edit the relevant `Database/api/` module, inspect the local FastAPI docs, and update tests/schemas as needed.
+- **Schema change:** update both SQLite and SQL Server schemas, add a migration for existing SQL Server installations, then use the non-destructive SQLite initialization entry.
+- **Mobile wrapper:** build the frontend, sync the chosen platform, then open or run its native project.
+- **Ciclopes demo:** follow the Ciclopes setup and integrated-stack entries in Command reference, open `/onnx-demo.html`, review local detections, and submit the frame results. The original clip stays on-device in this browser workflow.
+
+## 8. Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| npm is unavailable in PowerShell | Use `npm.cmd` or install Node.js/npm and reopen the terminal. |
+| Root API cannot import Python packages | Set up the root `.venv` and confirm Python 3.10+. |
+| Local SQLite API reports a missing DB | Initialize the dedicated test DB and verify `.env.test` points to it. |
+| Data is in the wrong database | Test-mode full stack and integrated Ciclopes use SQLite; real mode uses configured SQL Server. |
+| `/health/db` is unavailable | It is added only when `API_ENABLE_DB_HEALTH=true` at API startup. |
+| Protected requests return 401 | Sign in against the same backend; local accounts differ from SQL Server accounts and tokens are device-scoped. |
+| CORS rejects the frontend | Use the configured Vite port 5173; other origins need API CORS configuration. |
+| Ciclopes fails to load models | Check its own config/dependencies and gated Hugging Face access; first startup may download model files. |
+| Ciclopes Docker cannot find NVIDIA | The supplied Docker setup targets NVIDIA hosts; use the native macOS guide on a Mac. |
+| Capacitor cannot find web assets | Build first so `dist/` exists. |
+
+## 9. Further documentation
+
+- [Backend tests and opt-in integrations](Database/tests/README.md)
+- [Statistics rules and API behavior](Statistics/README.md)
+- [Ciclopes inference and configuration](Ciclopes-API/README.md)
+- [Ciclopes operations](Ciclopes-API/RUNNING.md)
+- [Native macOS Ciclopes setup](Ciclopes-API/MACOS.md)
+- [Ciclopes mobile integration](Ciclopes-API/mobile/README.md)
+- [Frontend integration modules](Ciclopes-API/mobile/frontend-integration.md)
+- [Frame-results API contract](Ciclopes-API/mobile/frame-results-api.md)
+- [Android bridge contract](Ciclopes-API/mobile/android/bridge-contract.md)
+- [Capacitor lane-analysis plugin](Ciclopes-API/mobile/capacitor-plugin/README.md)
+- [Ciclopes diagrams](docs/diagrams/README.md)
+- [ONNX demo asset notes](test-assets/README.md)
+
+The repository does not include the server Docker/Compose files referenced by the previous deployment notes, so this guide documents development and migration commands present in the checkout only.
