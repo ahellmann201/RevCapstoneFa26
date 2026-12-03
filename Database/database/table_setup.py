@@ -29,8 +29,9 @@ IF OBJECT_ID('clients', 'U') IS NULL
 BEGIN
     CREATE TABLE clients (
         device              NVARCHAR(255) NOT NULL,
-        token               NVARCHAR(500) NOT NULL,
+        token               NVARCHAR(500) NULL,
         incorrect_passwords INT NOT NULL DEFAULT 0,
+        blocked_until       DATETIME2(7) NULL,
         user_id             INT NOT NULL,
 
         PRIMARY KEY (user_id, device),
@@ -39,6 +40,22 @@ BEGIN
             REFERENCES users(user_id)
             ON DELETE CASCADE
     );
+END;
+
+IF COL_LENGTH('clients', 'blocked_until') IS NULL
+BEGIN
+    ALTER TABLE clients ADD blocked_until DATETIME2(7) NULL;
+END;
+
+IF EXISTS (
+    SELECT 1
+    FROM sys.columns
+    WHERE object_id = OBJECT_ID('clients', 'U')
+      AND name = 'token'
+      AND is_nullable = 0
+)
+BEGIN
+    ALTER TABLE clients ALTER COLUMN token NVARCHAR(500) NULL;
 END;
 
 

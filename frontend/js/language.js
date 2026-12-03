@@ -210,7 +210,7 @@ function showLanguageStatus(message) {
 
 export async function saveLanguage(code) {
     if (!supported(code) || saving) return false;
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem("authentication_token");
     if (!token || token === "null") {
         setLanguage(code);
         return true;
@@ -221,7 +221,7 @@ export async function saveLanguage(code) {
     showLanguageStatus("Saving language…");
     try {
         const user = await Database.setLanguage(code);
-        if (sessionStorage.getItem("authentication_token") !== token) return false;
+        if (localStorage.getItem("authentication_token") !== token) return false;
         setLanguage(user.main_language);
         showLanguageStatus("");
         return true;
@@ -236,12 +236,12 @@ export async function saveLanguage(code) {
 }
 
 export async function syncAccountLanguage() {
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem("authentication_token");
     if (!token || token === "null") return;
     const startedAt = revision;
     try {
         const user = await Database.request("/auth/me");
-        if (startedAt === revision && sessionStorage.getItem("authentication_token") === token) {
+        if (startedAt === revision && localStorage.getItem("authentication_token") === token) {
             setLanguage(user.main_language ?? "en");
         }
     } catch {

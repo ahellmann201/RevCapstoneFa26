@@ -416,6 +416,17 @@ navbar {
     color: var(--field-default-entry-color);
 }
 
+.auth_error_message,
+.logout_error_message {
+    margin: 0 0 1rem;
+    color: var(--error-color);
+    font-weight: 700;
+}
+
+.logout_error_message {
+    flex-basis: 100%;
+}
+
 .popup_content label {
     display: block;
     margin-bottom: 0.4rem;

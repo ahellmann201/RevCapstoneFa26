@@ -1,47 +1,43 @@
-import { snapshotGuestGame, restoreGuestGame } from "./cache.js";
+import { clearAccountCache } from "./cache.js";
 
 export const AUTH_SESSION_EXPIRED_EVENT = "auth-session-expired";
-const SESSION_NOTICE_KEY = "auth_session_notice";
-const SESSION_EXPIRED_MESSAGE = "Your session has expired or is no longer valid. Please log in again.";
-const MILLISECONDS_PER_SECOND = 1000;
+export const AUTH_TOKEN_KEY = "authentication_token";
+const LEGACY_SESSION_NOTICE_KEY = "auth_session_notice";
+const SESSION_EXPIRED_MESSAGE = "Your previous sign-in is no longer valid. Please log in again.";
 
-function hasTokenExpired(token) {
-    try {
-        const encodedPayload = token.split(".")[1];
-        const base64Payload = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
-        const payload = JSON.parse(atob(base64Payload));
-        const expiresAt = payload.exp * MILLISECONDS_PER_SECOND;
-
-        // This only avoids requests with expired tokens; the API still verifies credentials.
-        return typeof payload.exp === "number" && Date.now() >= expiresAt;
-    } catch {
-        // Let the API reject malformed or unrecognized credentials.
-        return false;
-    }
+function clearStoredAuthToken() {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
 }
+
+function discardLegacySessionToken() {
+    const legacyToken = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    if (!legacyToken) return;
+
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+
+    if (localStorage.getItem(AUTH_TOKEN_KEY)) return;
+
+    clearAccountCache();
+    sessionStorage.setItem(LEGACY_SESSION_NOTICE_KEY, SESSION_EXPIRED_MESSAGE);
+}
+
+discardLegacySessionToken();
 
 export function expireAuthSession(token) {
     // A delayed response from an earlier login must not clear the current session.
-    if (!token || sessionStorage.getItem("authentication_token") !== token) return;
+    if (!token || localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
 
-    const localGame = snapshotGuestGame(false);
-    sessionStorage.clear();
-    restoreGuestGame(localGame);
-    sessionStorage.setItem(SESSION_NOTICE_KEY, SESSION_EXPIRED_MESSAGE);
+    clearStoredAuthToken();
+    clearAccountCache();
+    sessionStorage.setItem(LEGACY_SESSION_NOTICE_KEY, SESSION_EXPIRED_MESSAGE);
     document.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
 }
 
 export function getRequestAuthToken() {
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
     if (!token || token === "null") {
         const error = new Error("Please log in first.");
-        error.status = 401;
-        throw error;
-    }
-
-    if (hasTokenExpired(token)) {
-        expireAuthSession(token);
-        const error = new Error(SESSION_EXPIRED_MESSAGE);
         error.status = 401;
         throw error;
     }
@@ -50,7 +46,7 @@ export function getRequestAuthToken() {
 }
 
 export function consumeAuthSessionNotice() {
-    const notice = sessionStorage.getItem(SESSION_NOTICE_KEY);
-    sessionStorage.removeItem(SESSION_NOTICE_KEY);
+    const notice = sessionStorage.getItem(LEGACY_SESSION_NOTICE_KEY);
+    sessionStorage.removeItem(LEGACY_SESSION_NOTICE_KEY);
     return notice;
 }

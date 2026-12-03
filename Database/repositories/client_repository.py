@@ -1,6 +1,26 @@
+from datetime import datetime, timezone
+
 import pyodbc
 
 from ..entities import Client
+
+
+def database_timestamp(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def entity_timestamp(value) -> datetime | None:
+    if value is None:
+        return None
+    if not isinstance(value, datetime):
+        value = datetime.fromisoformat(str(value))
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 class ClientRepository:
@@ -14,15 +34,17 @@ class ClientRepository:
                 device,
                 token,
                 incorrect_passwords,
-                user_id
+                user_id,
+                blocked_until
             )
-            VALUES (?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             """,
             (
                 client.device,
                 client.token,
                 client.incorrect_passwords,
-                client.user_id
+                client.user_id,
+                database_timestamp(client.blocked_until),
             )
         )
 
@@ -34,7 +56,7 @@ class ClientRepository:
 
         cursor.execute(
             """
-            SELECT device, token, incorrect_passwords, user_id
+            SELECT device, token, incorrect_passwords, user_id, blocked_until
             FROM clients
             WHERE user_id = ? AND device = ?
             """,
@@ -50,7 +72,8 @@ class ClientRepository:
             device=row[0],
             token=row[1],
             incorrect_passwords=row[2],
-            user_id=row[3]
+            user_id=row[3],
+            blocked_until=entity_timestamp(row[4]),
         )
 
     def update(self, client: Client) -> None:
@@ -58,15 +81,29 @@ class ClientRepository:
             """
             UPDATE clients
             SET token = ?,
-                incorrect_passwords = ?
+                incorrect_passwords = ?,
+                blocked_until = ?
             WHERE user_id = ? AND device = ?
             """,
             (
                 client.token,
                 client.incorrect_passwords,
+                database_timestamp(client.blocked_until),
                 client.user_id,
                 client.device
             )
+        )
+
+        self.conn.commit()
+
+    def clear_token(self, user_id: int, device: str) -> None:
+        self.conn.cursor().execute(
+            """
+            UPDATE clients
+            SET token = NULL
+            WHERE user_id = ? AND device = ?
+            """,
+            (user_id, device)
         )
 
         self.conn.commit()

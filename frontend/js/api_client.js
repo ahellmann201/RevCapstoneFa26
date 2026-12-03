@@ -1,4 +1,5 @@
 import { expireAuthSession, getRequestAuthToken } from "./AuthSession.js";
+import { getDeviceId } from "./deviceIdentity.js";
 
 // Hosted by default; the combined local launcher supplies /api via Vite.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://api.revmetrix.io";
@@ -6,6 +7,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://api.revmetrix
 async function request(path, options = {}, authenticated = true) {
     const headers = new Headers(options.headers);
     const requestToken = authenticated ? getRequestAuthToken() : null;
+    const needsDeviceId = authenticated || path === "/auth/login";
+
+    if (needsDeviceId) {
+        headers.set("X-Device-ID", await getDeviceId());
+    }
 
     if (options.body !== undefined) {
         headers.set("Content-Type", "application/json");
@@ -140,10 +146,11 @@ export function setDisplayName(_userID, displayName) {
     });
 }
 
-export function login(username, password) {
+export async function login(username, password) {
+    const deviceId = await getDeviceId();
     return request("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, device_id: deviceId }),
     }, false);
 }
 
@@ -171,7 +178,7 @@ window.testPython = testPython;
 
 window.setDisplayName = (displayName) =>
     setDisplayName(
-        sessionStorage.getItem("userID"),
+        localStorage.getItem("userID"),
         displayName,
     );
 

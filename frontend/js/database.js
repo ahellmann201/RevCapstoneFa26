@@ -1,5 +1,6 @@
 import * as Cache from "./cache.js";
 import * as API from "./api_client.js";
+import { expireAuthSession } from "./AuthSession.js";
 import { GuestAccount } from "./defaults/guest_account.js";
 
 // Use a Symbol so callers can distinguish an unavailable backend from valid
@@ -37,13 +38,13 @@ export function createAccount(username, email, password, displayName = "", mainL
 }
 
 function getUserID() {
-    const userID = sessionStorage.getItem("userID");
+    const userID = Cache.getUserID();
     if (userID == null) throw new Error("No signed-in user is available.");
     return userID;
 }
 
 function hasAuthToken() {
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem("authentication_token");
     return Boolean(token && token !== "null");
 }
 
@@ -58,8 +59,7 @@ function isUnavailable(forceDatabaseUnavailable = false) {
 async function readProfileValue(read, forceDatabaseUnavailable, forceInvalidSession) {
     if (isUnavailable(forceDatabaseUnavailable)) return DB_UNAVAILABLE;
     if (forceInvalidSession) {
-        Cache.clearCache();
-        window.location.reload();
+        expireAuthSession(localStorage.getItem("authentication_token"));
         throw new Error("Logged out due to an invalid session (debug).");
     }
     return read(getUserID());

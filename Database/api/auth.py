@@ -1,13 +1,10 @@
-import hmac
-import os
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt.exceptions import InvalidTokenError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 from pwdlib import PasswordHash
 
@@ -22,9 +19,10 @@ bearer = HTTPBearer(auto_error=False)
 # Used so unknown usernames still perform a password verification.
 DUMMY_HASH = password_hasher.hash("not-a-real-account-password")
 
-TOKEN_MINUTES = 30
-TOKEN_ISSUER = "revmetrix-api"
-TOKEN_AUDIENCE = "revmetrix-client"
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_BLOCK_MINUTES = 30
+DEVICE_ID_MAX_LENGTH = 255
+BLOCKED_LOGIN_MESSAGE = "Too many failed attempts. Please try again later."
 
 
 Language = Literal["en", "es", "fr", "de", "zh-CN"]
@@ -54,6 +52,7 @@ class LoginRequest(BaseModel):
 
     username: str = Field(min_length=1, max_length=100)
     password: SecretStr = Field(min_length=1, max_length=128)
+    device_id: str = Field(min_length=1, max_length=DEVICE_ID_MAX_LENGTH)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -75,31 +74,31 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
-    expires_in: int = TOKEN_MINUTES * 60
-
-
-def signing_secret() -> str:
-    secret = os.getenv("JWT_SECRET", "")
-
-    if len(secret) < 64:
-        raise HTTPException(
-            status_code=503,
-            detail="Authentication is not configured",
-        )
-
-    return secret
-
-
-def password_stamp(secret: str, encoded_hash: bytes) -> str:
-    return hmac.digest(secret.encode(), b"password-version:" + encoded_hash, "sha256").hex()
 
 
 def unauthorized() -> HTTPException:
     return HTTPException(
         status_code=401,
-        detail="Invalid credentials or expired access token",
+        detail="Invalid credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def too_many_login_attempts() -> HTTPException:
+    return HTTPException(status_code=429, detail=BLOCKED_LOGIN_MESSAGE)
+
+
+def is_uuid_token(token: str | None) -> bool:
+    if not token:
+        return False
+    try:
+        return str(uuid.UUID(token)) == token
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def is_valid_device_id(device_id: str | None) -> bool:
+    return bool(device_id) and len(device_id) <= DEVICE_ID_MAX_LENGTH
 
 
 @contextmanager
@@ -141,20 +140,34 @@ def inserted_columns() -> str:
     )
 
 
-def issue_access_token(user_id: int, encoded_hash: bytes, secret: str) -> str:
-    now = datetime.now(timezone.utc)
-    return jwt.encode(
-        {
-            "sub": str(user_id),
-            "pwd": password_stamp(secret, encoded_hash),
-            "iat": now,
-            "exp": now + timedelta(minutes=TOKEN_MINUTES),
-            "iss": TOKEN_ISSUER,
-            "aud": TOKEN_AUDIENCE,
-        },
-        secret,
-        algorithm="HS256",
+def utc_datetime(value) -> datetime | None:
+    if value is None:
+        return None
+
+    parsed = (
+        value
+        if isinstance(value, datetime)
+        else datetime.fromisoformat(str(value))
     )
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def database_datetime(value: datetime):
+    utc_value = value.astimezone(timezone.utc)
+    if DB_TYPE == "sqlite":
+        return utc_value.isoformat()
+    # SQL Server stores this DATETIME2 value as UTC by convention.
+    return utc_value.replace(tzinfo=None)
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        return password_hasher.verify(password, stored_hash)
+    except Exception:
+        # Malformed or unsupported stored hashes must not reveal internals.
+        return False
 
 
 @router.post(
@@ -163,9 +176,6 @@ def issue_access_token(user_id: int, encoded_hash: bytes, secret: str) -> str:
     status_code=201,
 )
 def register(data: RegisterRequest) -> UserResponse:
-    # Ensure login is configured before creating an account.
-    signing_secret()
-
     encoded_hash = password_hasher.hash(
         data.password.get_secret_value()
     ).encode("utf-8")
@@ -232,52 +242,159 @@ def register(data: RegisterRequest) -> UserResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(data: LoginRequest, response: Response) -> TokenResponse:
-    secret = signing_secret()
+def login(
+    data: LoginRequest,
+    response: Response,
+    device_header: Annotated[str | None, Header(alias="X-Device-ID")] = None,
+) -> TokenResponse:
+    if not is_valid_device_id(device_header) or device_header != data.device_id:
+        verify_password(data.password.get_secret_value(), DUMMY_HASH)
+        raise unauthorized()
+
+    login_error = None
+    access_token = None
 
     with database() as connection:
         cursor = connection.cursor()
 
         try:
+            if DB_TYPE == "sqlite":
+                # Serialize login attempts so the failure count and block are atomic.
+                cursor.execute("BEGIN IMMEDIATE")
+
             cursor.execute(
-                """
-                SELECT user_id, password_hash
-                FROM users
-                WHERE username = ?
-                """,
+                "SELECT user_id, password_hash FROM users WHERE username = ?",
                 (data.username,),
             )
-            row = cursor.fetchone()
+            user_row = cursor.fetchone()
+            client_row = None
+
+            if user_row is not None:
+                lock_hint = (
+                    " WITH (UPDLOCK, HOLDLOCK)"
+                    if DB_TYPE == "sqlserver"
+                    else ""
+                )
+                cursor.execute(
+                    f"""
+                    SELECT token, incorrect_passwords, blocked_until
+                    FROM clients{lock_hint}
+                    WHERE user_id = ? AND device = ?
+                    """,
+                    (user_row[0], data.device_id),
+                )
+                client_row = cursor.fetchone()
+
+            stored_hash = DUMMY_HASH
+            usable_hash = False
+            if user_row is not None:
+                try:
+                    stored_hash = bytes(user_row[1]).decode("utf-8")
+                    usable_hash = stored_hash != DUMMY_HASH
+                except (TypeError, UnicodeDecodeError):
+                    stored_hash = DUMMY_HASH
+
+            now = datetime.now(timezone.utc)
+            failure_count = int(client_row[1]) if client_row is not None else 0
+            blocked_until = utc_datetime(client_row[2]) if client_row is not None else None
+
+            if blocked_until is not None and blocked_until > now:
+                connection.rollback()
+                raise too_many_login_attempts()
+
+            if blocked_until is not None:
+                failure_count = 0
+                if client_row is not None:
+                    cursor.execute(
+                        """
+                        UPDATE clients
+                        SET incorrect_passwords = 0, blocked_until = NULL
+                        WHERE user_id = ? AND device = ?
+                        """,
+                        (user_row[0], data.device_id),
+                    )
+
+            valid_password = verify_password(
+                data.password.get_secret_value(),
+                stored_hash,
+            )
+
+            if user_row is None or not valid_password or not usable_hash:
+                if user_row is not None:
+                    failure_count += 1
+                    failed_at = datetime.now(timezone.utc)
+                    new_blocked_until = (
+                        failed_at + timedelta(minutes=LOGIN_BLOCK_MINUTES)
+                        if failure_count >= MAX_LOGIN_ATTEMPTS
+                        else None
+                    )
+                    blocked_value = (
+                        database_datetime(new_blocked_until)
+                        if new_blocked_until is not None
+                        else None
+                    )
+
+                    if client_row is None:
+                        cursor.execute(
+                            """
+                            INSERT INTO clients (
+                                device, token, incorrect_passwords, user_id, blocked_until
+                            ) VALUES (?, NULL, ?, ?, ?)
+                            """,
+                            (data.device_id, failure_count, user_row[0], blocked_value),
+                        )
+                    else:
+                        cursor.execute(
+                            """
+                            UPDATE clients
+                            SET incorrect_passwords = ?, blocked_until = ?
+                            WHERE user_id = ? AND device = ?
+                            """,
+                            (failure_count, blocked_value, user_row[0], data.device_id),
+                        )
+
+                    connection.commit()
+                else:
+                    connection.rollback()
+
+                login_error = unauthorized()
+            else:
+                access_token = (
+                    client_row[0]
+                    if client_row is not None and is_uuid_token(client_row[0])
+                    else str(uuid.uuid4())
+                )
+
+                if client_row is None:
+                    cursor.execute(
+                        """
+                        INSERT INTO clients (
+                            device, token, incorrect_passwords, user_id, blocked_until
+                        ) VALUES (?, ?, 0, ?, NULL)
+                        """,
+                        (data.device_id, access_token, user_row[0]),
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        UPDATE clients
+                        SET token = ?, incorrect_passwords = 0, blocked_until = NULL
+                        WHERE user_id = ? AND device = ?
+                        """,
+                        (access_token, user_row[0], data.device_id),
+                    )
+
+                connection.commit()
 
         finally:
             cursor.close()
 
-    stored_hash = DUMMY_HASH
-
-    if row is not None:
-        try:
-            stored_hash = bytes(row[1]).decode("utf-8")
-        except (TypeError, UnicodeDecodeError):
-            stored_hash = DUMMY_HASH
-
-    try:
-        valid_password = password_hasher.verify(
-            data.password.get_secret_value(),
-            stored_hash,
-        )
-    except Exception:
-        # Malformed/unsupported stored hashes must not reveal internals.
-        valid_password = False
-
-    if row is None or not valid_password or stored_hash == DUMMY_HASH:
-        raise unauthorized()
-
-    token = issue_access_token(row[0], bytes(row[1]), secret)
+    if login_error is not None:
+        raise login_error
 
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-
-    return TokenResponse(access_token=token)
+    return TokenResponse(access_token=access_token)
 
 
 def current_user(
@@ -285,38 +402,12 @@ def current_user(
         HTTPAuthorizationCredentials | None,
         Depends(bearer),
     ],
+    device_id: Annotated[str | None, Header(alias="X-Device-ID")] = None,
 ) -> UserResponse:
-    if credentials is None:
+    if credentials is None or not is_valid_device_id(device_id):
         raise unauthorized()
 
-    secret = signing_secret()
-
-    try:
-        claims = jwt.decode(
-            credentials.credentials,
-            secret,
-            algorithms=["HS256"],
-            issuer=TOKEN_ISSUER,
-            audience=TOKEN_AUDIENCE,
-            options={
-                "require": ["sub", "iat", "exp", "iss", "aud", "pwd"],
-            },
-        )
-
-        subject = claims["sub"]
-
-        if not isinstance(subject, str) or not subject.isascii():
-            raise ValueError("Invalid subject")
-
-        if not subject.isdecimal():
-            raise ValueError("Invalid subject")
-
-        user_id = int(subject)
-
-        if not 1 <= user_id <= 2147483647:
-            raise ValueError("Invalid subject")
-
-    except (InvalidTokenError, ValueError, TypeError):
+    if not is_uuid_token(credentials.credentials):
         raise unauthorized() from None
 
     with database() as connection:
@@ -326,30 +417,62 @@ def current_user(
             cursor.execute(
                 """
                 SELECT
-                    user_id,
-                    display_name,
-                    username,
-                    email,
-                    main_hand,
-                    password_hash,
-                    main_language
-                FROM users
-                WHERE user_id = ?
+                    users.user_id,
+                    users.display_name,
+                    users.username,
+                    users.email,
+                    users.main_hand,
+                    users.main_language
+                FROM clients
+                JOIN users ON users.user_id = clients.user_id
+                WHERE clients.token = ? AND clients.device = ?
                 """,
-                (user_id,),
+                (credentials.credentials, device_id),
             )
             row = cursor.fetchone()
 
         finally:
             cursor.close()
 
-    stamp = claims["pwd"]
-    if row is None or not isinstance(stamp, str) or not stamp.isascii() or not hmac.compare_digest(
-        stamp, password_stamp(secret, bytes(row[5]))
-    ):
+    if row is None:
         raise unauthorized()
 
-    return user_response((*row[:5], row[6] if len(row) > 6 else "en"))
+    return user_response(row)
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    user: Annotated[UserResponse, Depends(current_user)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer),
+    ],
+    device_id: Annotated[str | None, Header(alias="X-Device-ID")] = None,
+) -> Response:
+    if credentials is None or not is_valid_device_id(device_id):
+        raise unauthorized()
+
+    with database() as connection:
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                """
+                UPDATE clients
+                SET token = NULL
+                WHERE user_id = ? AND device = ? AND token = ?
+                """,
+                (user.user_id, device_id, credentials.credentials),
+            )
+            if cursor.rowcount == 0:
+                raise unauthorized()
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -400,6 +523,10 @@ def change_password(
     data: PasswordChangeRequest,
     user: Annotated[UserResponse, Depends(current_user)],
     response: Response,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer),
+    ],
 ) -> TokenResponse:
     with database() as connection:
         cursor = connection.cursor()
@@ -446,9 +573,8 @@ def change_password(
         finally:
             cursor.close()
 
-    secret = signing_secret()
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    return TokenResponse(
-        access_token=issue_access_token(user.user_id, new_hash, secret)
-    )
+    if credentials is None:
+        raise unauthorized()
+    return TokenResponse(access_token=credentials.credentials)

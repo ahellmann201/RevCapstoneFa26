@@ -64,7 +64,7 @@ form.addEventListener("submit", async (event) => {
             throw new Error("The password was changed, but the session could not be refreshed. Please log in again.");
         }
 
-        sessionStorage.setItem("authentication_token", result.access_token);
+        localStorage.setItem("authentication_token", result.access_token);
         form.reset();
         hidePasswords();
         status.dataset.state = "success";

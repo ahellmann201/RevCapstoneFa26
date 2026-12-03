@@ -2,8 +2,8 @@
 import "../css/navbar.css";
 import "../css/responsive.css";
 import "./theme.js";
-import { initializeLanguage, syncAccountLanguage } from "./language.js";
-import { clearAuthToken, getAuthToken, logOut, setAuthToken } from "./authentication.js";
+import { initializeLanguage } from "./language.js";
+import { getAuthToken, logOut, restoreStoredSession } from "./authentication.js";
 import { addPfpToContainer } from "./data_handling.js";
 import { createAuthPopup, openAuthPopup, createLogoutPopup, showLogOutPopup } from "./popups.js";
 import { retryConnection } from "./reconnect.js";
@@ -413,6 +413,6 @@ export function loadNavbar() {
     enableMenuSwipe();
     initializeLanguage();
     showAuthSessionNotice();
-    void syncAccountLanguage();
+    void restoreStoredSession();
 
 }

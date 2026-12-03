@@ -1,4 +1,5 @@
 import { request } from "./database.js";
+import * as Cache from "./cache.js";
 import { enableHomeResizing } from "./home_resize.js";
 import { renderHomeWidget, STAT_METRICS, DEFAULT_STAT_METRICS, validStatMetrics } from "./home_widgets.js";
 import { enableHomeRearranging } from "./home_rearrange.js";
@@ -96,11 +97,11 @@ export function initHomeLayout() {
     const landing = document.querySelector(".landing");
     const picker = document.getElementById("home-module-picker");
     if (!landing || !picker) return;
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem("authentication_token");
     const signedIn = Boolean(token && token !== "null");
     let hydrating = signedIn;
     let saving = false;
-    const key = `revmetrix:home-layout:v1:${sessionStorage.getItem("userID") || "guest"}`;
+    const key = `revmetrix:home-layout:v1:${Cache.getUserID() || "guest"}`;
     let layout = structuredClone(DEFAULT);
     try {
         const stored = JSON.parse(localStorage.getItem(key));
@@ -371,7 +372,7 @@ export function initHomeLayout() {
     }
     editor.querySelector('[data-action="save"]').addEventListener("click", async () => {
         if (hydrating || saving) return;
-        if (sessionStorage.getItem("authentication_token") !== token) {
+        if (localStorage.getItem("authentication_token") !== token) {
             status.textContent = "Your account changed. Refresh before saving.";
             return;
         }
@@ -381,7 +382,7 @@ export function initHomeLayout() {
             if (signedIn) await request("/auth/me/home-layout", {
                 method: "PUT", body: JSON.stringify({ layout_version: 1, layout_json: selected }),
             });
-            if (sessionStorage.getItem("authentication_token") !== token) return;
+            if (localStorage.getItem("authentication_token") !== token) return;
             // The database is authoritative; cache failures must not undo a successful server save.
             try { localStorage.setItem(key, JSON.stringify(selected)); }
             catch (error) { if (!signedIn) throw error; }
@@ -411,7 +412,7 @@ export function initHomeLayout() {
     if (signedIn) void (async () => {
         try {
             const saved = await request("/auth/me/home-layout");
-            if (sessionStorage.getItem("authentication_token") !== token) return;
+            if (localStorage.getItem("authentication_token") !== token) return;
             if (saved.layout_version !== 1 || !validHomeLayout(saved.layout_json)) throw new Error("Invalid saved layout");
             if (saved.updated_at !== null) {
                 layout = structuredClone(saved.layout_json);

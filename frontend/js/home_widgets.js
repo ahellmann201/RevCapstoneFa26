@@ -24,13 +24,13 @@ export function renderHomeWidget(node, id, expanded, metrics = null) {
     const content = document.createElement("div"); content.className = "home-widget-content";
     const footer = document.createElement("span"); footer.className = "home-widget-footer"; footer.textContent = "Open full page";
     node.append(title, content, footer);
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem("authentication_token");
     if (!token || token === "null") { content.textContent = "Log in to view this widget."; return; }
     content.textContent = "Loading…";
     void (async () => {
         try {
             const data = id === "stats" ? await request("/statistics?recent_limit=3") : await listAll(id === "games" ? "/games" : "/balls");
-            if (node.dataset.widgetSize !== size || node.children[1] !== content || sessionStorage.getItem("authentication_token") !== token) return;
+            if (node.dataset.widgetSize !== size || node.children[1] !== content || localStorage.getItem("authentication_token") !== token) return;
             content.replaceChildren();
             if (id === "stats") {
                 for (const key of selectedMetrics) {

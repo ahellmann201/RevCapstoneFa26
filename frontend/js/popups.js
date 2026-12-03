@@ -108,6 +108,10 @@ export function createAuthPopup(type) {
                     <button type="button" class="password_visibility" aria-controls="${type}_password" aria-label="Show password" aria-pressed="false"></button>
                 </div>
 
+                ${isSignup ? "" : `
+                    <p id="login-error" class="auth_error_message" role="alert" aria-live="polite" hidden></p>
+                `}
+
                 <button type="button" class="popup_primary">
                     ${buttonText}
                 </button>
@@ -868,6 +872,7 @@ export function createLogoutPopup() {
             </div>
 
             <div class="log_out_popup_buttons_container">
+                <p id="logout-error" class="logout_error_message" role="alert" aria-live="polite" hidden></p>
                 <button
                     class="log_out_popup_button log_out_cancel_button"
                     id="log-out-cancel"

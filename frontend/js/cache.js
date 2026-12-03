@@ -4,6 +4,51 @@ export function clearCache() {
     sessionStorage.clear();
 }
 
+/** Removes cached account identity while keeping preferences and local games. */
+export function clearAccountCache() {
+    const userID = sessionStorage.getItem("userID") ?? localStorage.getItem("userID");
+    const accountGameStateKeys = [];
+    const savedGameCacheKeys = [];
+
+    for (let index = 0; index < sessionStorage.length; index += 1) {
+        const key = sessionStorage.key(index);
+        if (/^game\d+:state$/.test(key)) accountGameStateKeys.push(key);
+        if (/^savedGame:\d+:cache$/.test(key)) savedGameCacheKeys.push(key);
+    }
+
+    for (const key of accountGameStateKeys) {
+        let gameState;
+        try {
+            gameState = JSON.parse(sessionStorage.getItem(key));
+        } catch {
+            continue;
+        }
+        if (gameState?.userID == null && !gameState?.database?.game) continue;
+        const gameID = key.match(/^game(\d+):state$/)?.[1];
+        if (gameID) removeGame(gameID);
+    }
+
+    for (const key of savedGameCacheKeys) {
+        sessionStorage.removeItem(key);
+    }
+
+    for (const key of [
+        "userID",
+        "username",
+        "displayName",
+        "email",
+        "mainhand",
+        "canReachDatabase",
+    ]) {
+        sessionStorage.removeItem(key);
+    }
+    localStorage.removeItem("userID");
+
+    if (userID) {
+        localStorage.removeItem(`revmetrix:home-layout:v1:${userID}`);
+    }
+}
+
 /** Stores the username in session storage. @param {string} username */
 export function setUsername(username) {
     sessionStorage.setItem("username", username);
@@ -175,12 +220,13 @@ export function getShotResult(shotId) {
 }
 
 export function getUserID() {
-    const userID = sessionStorage.getItem("userID");
+    const userID = sessionStorage.getItem("userID") ?? localStorage.getItem("userID");
     if (userID == null) return null;
     else return userID;
 }
 export function setUserID(userID) {
     sessionStorage.setItem("userID", userID);
+    localStorage.setItem("userID", userID);
 }
 
 window.clearCache = clearCache;

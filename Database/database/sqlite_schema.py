@@ -24,8 +24,9 @@ CREATE TABLE IF NOT EXISTS user_home_layouts (
 
 CREATE TABLE IF NOT EXISTS clients (
     device TEXT NOT NULL,
-    token TEXT NOT NULL,
+    token TEXT,
     incorrect_passwords INTEGER NOT NULL DEFAULT 0,
+    blocked_until TEXT,
     user_id INTEGER NOT NULL,
     PRIMARY KEY (user_id, device),
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -129,9 +130,56 @@ def initialize_schema(connection):
     migrate_establishments(connection)
     migrate_events(connection)
     migrate_parentless_record_ownership(connection)
+    migrate_clients(connection)
     if not any(row[1] == "foul" for row in connection.execute("PRAGMA table_info(shots)")):
         connection.execute("ALTER TABLE shots ADD COLUMN foul INTEGER NOT NULL DEFAULT 0 CHECK (foul IN (0, 1))")
     connection.commit()
+
+
+def migrate_clients(connection):
+    columns = {
+        row[1]: row
+        for row in connection.execute("PRAGMA table_info(clients)")
+    }
+    token_is_required = bool(columns["token"][3])
+    has_blocked_until = "blocked_until" in columns
+
+    if not token_is_required and has_blocked_until:
+        return
+
+    blocked_until_expression = "blocked_until" if has_blocked_until else "NULL"
+    if connection.in_transaction:
+        connection.commit()
+    connection.execute("BEGIN")
+    try:
+        connection.execute("DROP TABLE IF EXISTS clients_new")
+        connection.execute(
+            """
+            CREATE TABLE clients_new (
+                device TEXT NOT NULL,
+                token TEXT,
+                incorrect_passwords INTEGER NOT NULL DEFAULT 0,
+                blocked_until TEXT,
+                user_id INTEGER NOT NULL,
+                PRIMARY KEY (user_id, device),
+                FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.execute(
+            f"""
+            INSERT INTO clients_new (
+                device, token, incorrect_passwords, blocked_until, user_id
+            )
+            SELECT device, token, incorrect_passwords, {blocked_until_expression}, user_id
+            FROM clients
+            """
+        )
+        connection.execute("DROP TABLE clients")
+        connection.execute("ALTER TABLE clients_new RENAME TO clients")
+    except Exception:
+        connection.rollback()
+        raise
 
 
 def migrate_establishments(connection):

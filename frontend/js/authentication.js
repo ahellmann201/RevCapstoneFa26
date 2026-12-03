@@ -1,9 +1,12 @@
 import * as Cache from "./cache.js";
 import * as Database from "./database.js";
+import { AUTH_TOKEN_KEY } from "./AuthSession.js";
 import { getLanguage, setLanguage } from "./language.js";
 
 export function clearAuthToken() {
-    Cache.clearCache();
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    Cache.clearAccountCache();
     window.location.reload();
     return null;
 }
@@ -13,7 +16,7 @@ export function setAuthToken(token = null) {
         return clearAuthToken();
     }
 
-    sessionStorage.setItem("authentication_token", token);
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
     window.location.reload();
     return token;
 }
@@ -21,13 +24,38 @@ export function setAuthToken(token = null) {
 export function getAuthToken(forceNoToken = false) {
     if (forceNoToken) return null;
 
-    const token = sessionStorage.getItem("authentication_token");
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
 
     return token && token !== "null" ? token : null;
 }
 
-export function logOut() {
-    clearAuthToken();
+export async function logOut() {
+    const token = getAuthToken();
+    if (!token) return clearAuthToken();
+
+    const confirmButton = document.getElementById("log-out-confirm");
+    const status = document.getElementById("logout-error");
+    if (confirmButton) confirmButton.disabled = true;
+    if (status) {
+        status.textContent = "";
+        status.hidden = true;
+    }
+
+    try {
+        await Database.request("/auth/logout", { method: "POST" });
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        sessionStorage.removeItem(AUTH_TOKEN_KEY);
+        Cache.clearAccountCache();
+        window.location.reload();
+        return true;
+    } catch {
+        if (status) {
+            status.textContent = "Logout could not be completed remotely. Please try again.";
+            status.hidden = false;
+        }
+        if (confirmButton) confirmButton.disabled = false;
+        return false;
+    }
 }
 
 export async function checkAuthToken(forceInvalid = false) {
@@ -43,6 +71,31 @@ export async function checkAuthToken(forceInvalid = false) {
     }
 }
 
+export async function restoreStoredSession() {
+    if (!getAuthToken()) {
+        Cache.clearAccountCache();
+        return false;
+    }
+
+    try {
+        const user = await Database.getUser();
+        Cache.setUserID(user.User_ID);
+        Cache.setUsername(user.Username);
+        Cache.setDisplayName(user.Display_Name);
+        Cache.setEmail(user.Email);
+        Cache.setMainhand(user.Main_Hand);
+        setLanguage(user.Main_Language ?? "en");
+        sessionStorage.setItem("canReachDatabase", "true");
+        return true;
+    } catch (error) {
+        // api_client clears the token only for an explicit 401; network errors keep it.
+        if (error.status !== 401) {
+            sessionStorage.setItem("canReachDatabase", "false");
+        }
+        return false;
+    }
+}
+
 async function completeLogin(username, password) {
     const result = await Database.login(username, password);
 
@@ -51,14 +104,10 @@ async function completeLogin(username, password) {
     }
 
     const guestGame = Cache.snapshotGuestGame();
-    // Clear account data while retaining the guest game being signed in to save.
-    Cache.clearCache();
+    Cache.clearAccountCache();
     Cache.restoreGuestGame(guestGame);
 
-    sessionStorage.setItem(
-        "authentication_token",
-        result.access_token,
-    );
+    localStorage.setItem(AUTH_TOKEN_KEY, result.access_token);
 
     try {
         const user = await Database.getUser();
@@ -72,7 +121,7 @@ async function completeLogin(username, password) {
 
         sessionStorage.setItem("canReachDatabase", "true");
     } catch (error) {
-        Cache.clearCache();
+        Cache.clearAccountCache();
         Cache.restoreGuestGame(guestGame);
         throw error;
     }
@@ -88,6 +137,12 @@ export async function submitAuth(type = "login") {
     if (button?.disabled) return;
 
     if (button) button.disabled = true;
+
+    const loginError = document.getElementById("login-error");
+    if (loginError) {
+        loginError.textContent = "";
+        loginError.hidden = true;
+    }
 
     let accountCreated = false;
 
@@ -150,7 +205,12 @@ export async function submitAuth(type = "login") {
             ? "Your account was created, but login failed. Try logging in. "
             : "";
 
-        window.alert(prefix + error.message);
+        if (type === "login" && loginError) {
+            loginError.textContent = prefix + error.message;
+            loginError.hidden = false;
+        } else {
+            window.alert(prefix + error.message);
+        }
     } finally {
         if (button) button.disabled = false;
     }
