@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "setup:dev:all": "node scripts/setup-dev-all.mjs",
     "dev": "vite",
     "dev:host": "vite --host",
     "dev:frontend": "node scripts/commands/frontend.mjs",

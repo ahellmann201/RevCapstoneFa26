@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const isWindows = process.platform === "win32";
+const sqliteOnly = process.argv.includes("--sqlite-only");
 
 function run(command, args, options = {}) {
     console.log(`\n> ${command} ${args.join(" ")}`);
@@ -97,16 +98,23 @@ try {
     }
 
     run(venvPython, ["-m", "pip", "install", "--upgrade", "pip"]);
-    run(venvPython, ["-m", "pip", "install", "-r", "requirements-dev.txt"]);
+    const requirementsFile = sqliteOnly ? "requirements.txt" : "requirements-dev.txt";
+    run(venvPython, ["-m", "pip", "install", "-r", requirementsFile]);
 
-    run(venvPython, ["-m", "pip", "install", "-r", "requirements-sqlserver.txt"]);
-    console.log(
-        "\nSQL Server Python dependencies installed. You must also install the Microsoft ODBC Driver 18 for SQL Server for your operating system and configure .env.",
-    );
+    if (!sqliteOnly) {
+        run(venvPython, ["-m", "pip", "install", "-r", "requirements-sqlserver.txt"]);
+        console.log(
+            "\nSQL Server Python dependencies installed. You must also install the Microsoft ODBC Driver 18 for SQL Server for your operating system and configure .env.",
+        );
+    }
 
     console.log("\nSetup complete.");
-    console.log("Start frontend with hosted API: npm run dev\nStart with the test database: npm run dev:full:test");
-    console.log("Start with SQL Server: npm run dev:full:real");
+    if (sqliteOnly) {
+        console.log("SQLite-only dependencies installed for `npm run dev:all`.");
+    } else {
+        console.log("Start frontend with hosted API: npm run dev\nStart with the test database: npm run dev:full:test");
+        console.log("Start with SQL Server: npm run dev:full:real");
+    }
 } catch (error) {
     console.error(`\nSetup failed: ${error.message}`);
     process.exit(1);
