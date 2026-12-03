@@ -54,3 +54,13 @@ it("reports a missing sample rather than claiming live inference ran", async () 
     await vi.waitFor(() => expect(document.getElementById("pose-status").textContent).toContain("404"));
     expect(document.getElementById("pose-play").disabled).toBe(true);
 });
+
+it("corrects a stale drawing-buffer size before rendering the pose", async () => {
+    await ready();
+    const canvas = document.getElementById("pose-stage");
+    canvas.width = 100; canvas.height = 100;
+    video.currentTime = 0.04; video.dispatchEvent(new Event("seeked"));
+    const ratio = window.devicePixelRatio || 1;
+    expect(canvas.width).toBe(400 * ratio);
+    expect(canvas.height).toBe(400 * ratio);
+});

@@ -70,3 +70,10 @@
 .pose-video-column h3, .pose-figure-column h3 { color: var(--app-text, #f0f0f0); }
 .sam-pose-page a.game_badge { text-decoration: none; }
 .sam-pose-page a.game_badge:focus-visible { outline: 2px solid #27b3b0; outline-offset: 3px; }
+
+/* Give each synchronized view its own full-width row at every screen size. */
+.pose-media-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.pose-video { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+.pose-stage-wrap { min-height: 0; }
+.pose-stage { height: clamp(360px, 65vh, 620px); min-height: 0; }
+.pose-note { margin-top: 16px; }

@@ -83,6 +83,16 @@ function drawFrame() {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
+  // Layout/style loading can resize the canvas without a window resize.
+  // Keep drawing pixels in sync with CSS pixels to prevent clipped skeletons.
+  const ratio = window.devicePixelRatio || 1;
+  const pixelWidth = Math.max(1, Math.round(width * ratio));
+  const pixelHeight = Math.max(1, Math.round(height * ratio));
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
   context.clearRect(0, 0, width, height);
   if (!state.frames.length) return;
 
@@ -257,6 +267,10 @@ canvas.addEventListener("pointermove", (event) => {
 canvas.addEventListener("pointerup", () => { state.drag = null; });
 canvas.addEventListener("pointercancel", () => { state.drag = null; });
 window.addEventListener("resize", resizeCanvas);
+if (typeof ResizeObserver !== "undefined") {
+  const observer = new ResizeObserver(resizeCanvas);
+  observer.observe(canvas);
+}
 
 resizeCanvas();
 fetch("./sam3d-pose-sample.json")
