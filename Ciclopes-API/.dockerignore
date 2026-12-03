@@ -1,0 +1,15 @@
+# Keep the lightweight Render build context small and exclude local secrets.
+.env
+.venv
+.venv-*
+**/.venv
+**/.venv-*
+node_modules
+**/node_modules
+mobile
+tests
+**/__pycache__
+**/*.py[cod]
+core/weights
+core/MockDB/data
+*.log

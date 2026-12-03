@@ -1,0 +1,53 @@
+services:
+  ciclopes-frame-results:
+    build:
+      context: .
+      dockerfile: Dockerfile.frame-results
+    container_name: ciclopes-frame-results
+    environment:
+      CICLOPES_CORS_ORIGINS: ${CICLOPES_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,https://ahellmann201.github.io}
+      CICLOPES_ANALYSIS_RATE_LIMIT: ${CICLOPES_ANALYSIS_RATE_LIMIT:-20}
+      CICLOPES_DEFAULT_RATE_LIMIT: ${CICLOPES_DEFAULT_RATE_LIMIT:-30}
+      CICLOPES_HEALTH_RATE_LIMIT: ${CICLOPES_HEALTH_RATE_LIMIT:-120}
+      CICLOPES_RATE_WINDOW_SECONDS: ${CICLOPES_RATE_WINDOW_SECONDS:-60}
+      CICLOPES_MAX_REQUEST_BYTES: ${CICLOPES_MAX_REQUEST_BYTES:-5242880}
+      CICLOPES_TRUSTED_PROXY_IPS: ${CICLOPES_TRUSTED_PROXY_IPS:-172.30.8.2/32}
+      CICLOPES_METRICS_TOKEN: ${CICLOPES_METRICS_TOKEN:-}
+    ports:
+      # Keep the service private on the host; publish it through an HTTPS
+      # reverse proxy or Cloudflare Tunnel for the deployed web app.
+      - "127.0.0.1:8001:8000"
+    networks:
+      ciclopes-private:
+        ipv4_address: 172.30.8.3
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: ciclopes-cloudflared
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      ciclopes-frame-results:
+        condition: service_healthy
+    networks:
+      ciclopes-private:
+        ipv4_address: 172.30.8.2
+    restart: unless-stopped
+
+networks:
+  ciclopes-private:
+    ipam:
+      config:
+        - subnet: 172.30.8.0/24

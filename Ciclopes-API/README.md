@@ -8,7 +8,9 @@ The FastAPI service runs the production bowling-analysis workflows:
 - corresponding `/query` routes and `/query/names`: retrieve saved/mock results; and
 - `/test/*`: health, engine status, and development diagnostics.
 
-Interactive schemas and request models are always available at `/docs` after startup.
+The full inference app exposes its schemas at `/docs`. The hosted lightweight
+frame-results app disables interactive docs and exposes only its health,
+analysis, and protected usage endpoints.
 
 ## File map
 
@@ -29,6 +31,10 @@ Interactive schemas and request models are always available at `/docs` after sta
 | `Dockerfile` | RTX 5070 Ti/Blackwell development image |
 | `Dockerfile.prod` | RTX 2080/Turing school image |
 | `docker-compose*.yaml` | Single-GPU, two-GPU, and Cloudflare tunnel overlays |
+| `frame_results_main.py` | Lightweight browser-ONNX analysis service without model loading |
+| `docker-compose.frame-results.yaml` | Loopback-only API with optional private Cloudflare Tunnel |
+| `FRAME_RESULTS_HOSTING.md` | HTTPS hosting, rate-limit, CORS, and usage-monitoring guide |
+| `../render.yaml` | Free Render deployment for the browser frame-results API |
 | `.env.example` | Complete non-secret configuration template |
 | `RUNNING.md` | Short operations cheat sheet |
 

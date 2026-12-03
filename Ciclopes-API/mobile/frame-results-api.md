@@ -56,6 +56,12 @@ the per-frame detected lane. When it is null, Ciclopes uses each frame's own
 highest-confidence lane candidate. Older clients that provide a lane only on
 one anchor frame continue to use that lane for frames without a candidate.
 
+The hosted frame-results service accepts at most 5 MiB per request by default
+and allows 20 analyses per client IP per 60-second window. A `413` means the
+request body exceeded the configured limit; a `429` response includes
+`Retry-After`. The exact limits are server configuration, described in
+[`FRAME_RESULTS_HOSTING.md`](../FRAME_RESULTS_HOSTING.md).
+
 The phone demo samples at up to 12 fps, capped at 60 frames per clip. It starts
 ONNX on every other sample, then after three successful runs uses the median
 time from the last two to select a cadence for the rest of the clip. The cadence

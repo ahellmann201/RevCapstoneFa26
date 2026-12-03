@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ciclopes-frame-results
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: ciclopes-api-hosting-test
+    rootDir: Ciclopes-API
+    dockerfilePath: ./Dockerfile.frame-results
+    dockerContext: .
+    autoDeployTrigger: commit
+    healthCheckPath: /health
+    envVars:
+      - key: CICLOPES_CORS_ORIGINS
+        value: https://ahellmann201.github.io
+      - key: CICLOPES_ANALYSIS_RATE_LIMIT
+        value: "20"
+      - key: CICLOPES_DEFAULT_RATE_LIMIT
+        value: "30"
+      - key: CICLOPES_HEALTH_RATE_LIMIT
+        value: "120"
+      - key: CICLOPES_RATE_WINDOW_SECONDS
+        value: "60"
+      - key: CICLOPES_MAX_REQUEST_BYTES
+        value: "5242880"
+      - key: CICLOPES_TRUST_CF_CONNECTING_IP
+        value: "true"
+      - key: CICLOPES_METRICS_TOKEN
+        generateValue: true

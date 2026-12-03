@@ -7,9 +7,6 @@ import traceback
 import cv2
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request
-from core.SensorData.sensor_parser import compute_ball_contact_frame
-from core.VideoUtil.FrameSplit import split_video_into_frames
-from core.VideoUtil.SpacesApiClient import query_json_via_api, query_video_via_api_to_temp_file
 
 from core.LaneBalls.Kinematics import compute_kinematics_per_quarter
 from core.LaneBalls.models import BallPos
@@ -277,6 +274,13 @@ async def run_lane_ball_pipeline(request: Request, payload: LaneBallRunInput):
 
 
 async def _run_lane_ball_pipeline_inner(request: Request, payload: LaneBallRunInput) -> LaneBallRunOutput:
+    # These modules include video decoding and storage integrations that are
+    # not needed by /frame-results. Import them only for server-side video runs
+    # so the lightweight client-results service can start without PyTorch.
+    from core.SensorData.sensor_parser import compute_ball_contact_frame
+    from core.VideoUtil.FrameSplit import split_video_into_frames
+    from core.VideoUtil.SpacesApiClient import query_json_via_api, query_video_via_api_to_temp_file
+
     engine = _get_engine(request)
     settings = _get_settings(request)
 

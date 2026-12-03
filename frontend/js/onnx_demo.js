@@ -562,7 +562,9 @@ window.exportCiclopesShowcaseVideo = async function exportCiclopesShowcaseVideo(
 };
 
 const localDevelopmentHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-let ciclopesApiBaseUrl = import.meta.env.VITE_CICLOPES_API_BASE
+let ciclopesApiBaseUrl = String(import.meta.env.VITE_CICLOPES_API_BASE || "")
+  .trim()
+  .replace(/\/+$/, "")
   || (localDevelopmentHost ? `${window.location.origin}/ciclopes` : "");
 
 function canSubmitFrameResults() {
@@ -2413,7 +2415,7 @@ async function processVideo(file) {
       if (ciclopesApiBaseUrl) {
         uploadStatus.textContent = "Frames detected locally. Review or correct the lane, then send the results to Ciclopes.";
       } else {
-        uploadStatus.textContent = "Frames detected locally. Ciclopes analysis is unavailable until an API URL is configured by a developer.";
+        uploadStatus.textContent = "Frames detected on this device. Ciclopes analysis is not connected in this deployment.";
       }
     }
   } catch (error) {
