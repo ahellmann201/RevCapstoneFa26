@@ -2,7 +2,6 @@ name: Deploy frontend to GitHub Pages
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -10,6 +9,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    # Check the rerun actor too, so another collaborator cannot rerun our deployment.
+    if: github.ref == 'refs/heads/main' && github.actor == 'ahellmann201' && github.triggering_actor == 'ahellmann201'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +29,7 @@ jobs:
         with:
           path: dist
   deploy:
+    if: github.ref == 'refs/heads/main' && github.actor == 'ahellmann201' && github.triggering_actor == 'ahellmann201'
     needs: build
     runs-on: ubuntu-latest
     permissions:

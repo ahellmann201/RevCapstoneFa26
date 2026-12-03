@@ -726,3 +726,15 @@ headers itself. Network failure during logout retains the session and offers a r
 Run `python -m pytest Database/tests/test_auth_security.py -q` for the isolated SQLite
 security scenario. Hosted SQL Server migration/concurrency verification is a separate
 deployment check; the offline scenario does not claim to exercise the hosted database.
+
+### Pages deployment access
+
+The production Pages workflow runs only for pushes to `main` by `ahellmann201`.
+It has no manual dispatch trigger, and both build and deployment jobs check the
+original actor and the actor requesting any rerun. Main must remain protected
+against collaborator updates. In repository Settings > Environments > github-pages,
+allow only the `main` branch (no tags), require `ahellmann201` as the sole reviewer,
+and leave Prevent self-review disabled so the owner can approve their own updates.
+That environment approval is also needed to protect against rerunning older workflow
+versions that predate the actor checks. These environment settings are managed on
+GitHub, not by this YAML file. Other branches can retain their own build/test workflows.
