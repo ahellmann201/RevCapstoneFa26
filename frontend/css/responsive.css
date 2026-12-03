@@ -270,3 +270,14 @@ body.has-app-shell .onnx-page > .lane_panel { width: 100%; }
 .ciclopes-views a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--shell-border); border-radius: 12px; color: var(--app-text); background: var(--shell-surface); text-decoration: none; font-weight: bold; }
 .ciclopes-views a[aria-current="page"] { border-color: #27b3b0; box-shadow: inset 0 -3px #27b3b0; }
 .ciclopes-views a:hover, .ciclopes-views a:focus-visible { outline: 2px solid #27b3b0; outline-offset: 2px; }
+
+/* Preserve vertical scrolling while reserving horizontal calendar gestures. */
+.swipe-calendar { touch-action: pan-y pinch-zoom; }
+#sidebar-backdrop { touch-action: pan-y pinch-zoom; }
+@keyframes calendar-slide-next { from { opacity: .45; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes calendar-slide-previous { from { opacity: .45; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+.swipe-calendar.swipe-next { animation: calendar-slide-next 240ms ease-out; }
+.swipe-calendar.swipe-previous { animation: calendar-slide-previous 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .swipe-calendar.swipe-next, .swipe-calendar.swipe-previous { animation: none; }
+}

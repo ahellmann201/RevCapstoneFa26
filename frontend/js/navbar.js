@@ -20,11 +20,11 @@ function enableMenuSwipe() {
     const signal = swipeListeners.signal;
     let start = null;
     let suppressClickUntil = 0;
-    const blocked = "input, textarea, select, button, a, [contenteditable], dialog, .lane_panel, .home-rearranging";
+    const blocked = "input, textarea, select, button, a, [contenteditable], dialog, .lane_panel, [data-swipe-navigation], .home-rearranging";
     document.body.addEventListener("touchstart", event => {
         start = null;
         if (event.touches.length !== 1 || window.matchMedia("(min-width: 1100px)").matches ||
-            document.querySelector("dialog[open]") || event.target.closest(blocked)) return;
+            document.querySelector("dialog[open]") || (event.target.closest(blocked) && !event.target.closest("#sidebar-backdrop"))) return;
         // Leave horizontal scorecards, tables, and carousels to their own gestures.
         for (let node = event.target; node && node !== document.body; node = node.parentElement) {
             if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;

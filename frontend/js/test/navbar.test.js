@@ -258,3 +258,16 @@ it("keeps Ciclopes selected while viewing its saved pose preview", () => {
     loadNavbar();
     expect(document.getElementById("ciclopes-button").getAttribute("aria-current")).toBe("page");
 });
+
+it("closes from a left swipe on the blank backdrop without changing the page", () => {
+    loadNavbar(); openSidebar();
+    swipe(document.getElementById("sidebar-backdrop"), -110);
+    expect(document.body.classList.contains("navigation-open")).toBe(false);
+    expect(document.getElementById("sidebar").inert).toBe(true);
+});
+it("leaves calendar gestures to the calendar", () => {
+    loadNavbar();
+    document.querySelector("main").dataset.swipeNavigation = "true";
+    swipe(document.querySelector("main"), 110);
+    expect(document.body.classList.contains("navigation-open")).toBe(false);
+});

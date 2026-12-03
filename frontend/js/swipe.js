@@ -1,12 +1,15 @@
 /** Horizontal touch navigation that leaves normal scrolling and controls usable. */
-export function enableSwipeNavigation(element, navigate) {
+export function enableSwipeNavigation(element, navigate, { allowFrom = ".pin" } = {}) {
+    element.dataset.swipeNavigation = "true";
     let start = null;
     let suppressClickUntil = 0;
 
     element.addEventListener("pointerdown", (event) => {
         if (event.isPrimary === false) { start = null; return; }
         if (!["touch", "pen"].includes(event.pointerType)) return;
-        if (event.target.closest("input, textarea, select, a, button:not(.pin)")) return;
+        start = null;
+        if (event.target.closest("input, textarea, select, a, button, [contenteditable]") &&
+            !event.target.closest(allowFrom)) return;
         const width = window.innerWidth || document.documentElement.clientWidth;
         if (event.clientX < 24 || (width && event.clientX > width - 24)) return;
         start = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };

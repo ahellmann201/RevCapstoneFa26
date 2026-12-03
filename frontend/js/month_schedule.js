@@ -1,3 +1,4 @@
+import { enableSwipeNavigation } from "./swipe.js";
 import { dateKey, eventsOnDate } from "./event_schedule.js";
 import { translate } from "./language.js";
 
@@ -10,6 +11,17 @@ export function createMonthSchedule(root, getEvents, { onAdd, onEdit }, today = 
         if (label) node.setAttribute("aria-label", label);
         node.addEventListener("click", action); return node;
     }
+    function navigate(delta, focus = true) {
+        const candidate = new Date(month.getFullYear(), month.getMonth() + delta, 1, 12);
+        if (candidate.getFullYear() < 1 || candidate.getFullYear() > 9999) return false;
+        month = candidate; selected = new Date(month); render();
+        if (focus) root.querySelector(delta < 0 ? '[data-month="previous"]' : '[data-month="next"]').focus();
+    }
+    root.classList.add("swipe-calendar");
+    enableSwipeNavigation(root, direction => {
+        if (window.innerWidth >= 1100 || document.body.classList.contains("navigation-open") || document.querySelector("dialog[open]")) return false;
+        return navigate(direction === "next" ? 1 : -1, false);
+    }, { allowFrom: ".month-date" });
     function render() {
         const locale = document.documentElement.lang || "en";
         const events = getEvents(); root.replaceChildren();
@@ -18,12 +30,6 @@ export function createMonthSchedule(root, getEvents, { onAdd, onEdit }, today = 
         const title = document.createElement("h3"); title.translate = false;
         title.textContent = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
         title.setAttribute("aria-live", "polite");
-        function navigate(delta) {
-            const candidate = new Date(month.getFullYear(), month.getMonth() + delta, 1, 12);
-            if (candidate.getFullYear() < 1 || candidate.getFullYear() > 9999) return;
-            month = candidate; selected = new Date(month); render();
-            root.querySelector(delta < 0 ? '[data-month="previous"]' : '[data-month="next"]').focus();
-        }
         const previous = button("‹", () => navigate(-1), translate("Previous month")); previous.dataset.month = "previous";
         const next = button("›", () => navigate(1), translate("Next month")); next.dataset.month = "next";
         toolbar.append(previous, title, next, button(translate("Today"), () => {

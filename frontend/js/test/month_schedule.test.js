@@ -26,3 +26,24 @@ it("navigates months and years, includes leap days, and schedules the selected d
     root.querySelector('[data-month="previous"]').click();
     expect(root.querySelector('[data-date="2023-12-01"]')).toBeTruthy();
 });
+
+it("swipes across dates between months with animation while leaving vertical scrolling alone", () => {
+    const root = document.getElementById("calendar");
+    createMonthSchedule(root, () => [], { onAdd: vi.fn(), onEdit: vi.fn() }, new Date(2026, 11, 1)).render();
+    function swipe(dx, dy = 0) {
+        const target = root.querySelector(".month-date");
+        for (const [type, x, y] of [["pointerdown", 220, 150], ["pointerup", 220 + dx, 150 + dy]]) {
+            const event = new Event(type, { bubbles: true });
+            Object.assign(event, { pointerType: "touch", pointerId: 1, clientX: x, clientY: y });
+            target.dispatchEvent(event);
+        }
+    }
+    swipe(-110);
+    expect(root.querySelector('[data-date="2027-01-01"]')).toBeTruthy();
+    expect(root.classList.contains("swipe-next")).toBe(true);
+    swipe(110);
+    expect(root.querySelector('[data-date="2026-12-01"]')).toBeTruthy();
+    expect(root.classList.contains("swipe-previous")).toBe(true);
+    swipe(-110, 220);
+    expect(root.querySelector('[data-date="2026-12-01"]')).toBeTruthy();
+});
