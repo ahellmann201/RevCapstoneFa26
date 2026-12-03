@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#001e26" />
-    <link rel="icon" href="/icons/revmetrix_logo.png" />
-    <link rel="stylesheet" href="/css/game.css" />
-    <link rel="stylesheet" href="/css/onnx-demo.css" />
-    <link rel="stylesheet" href="/css/sam3d-pose-demo.css" />
+    <link rel="icon" href="./icons/revmetrix_logo.png" />
+    <link rel="stylesheet" href="./css/game.css" />
+    <link rel="stylesheet" href="./css/onnx-demo.css" />
+    <link rel="stylesheet" href="./css/sam3d-pose-demo.css" />
     <title>Revmetrix | SAM pose preview</title>
   </head>
   <body>
@@ -15,14 +15,15 @@
     <main class="game_page onnx-page sam-pose-page">
       <header class="game_heading">
         <div>
-          <p class="game_eyebrow">POSE TEST · FRONTEND PREVIEW</p>
+          <p class="game_eyebrow">SAVED POSE PREVIEW</p>
           <h1>SAM 3D bowling form</h1>
         </div>
+        <a class="game_badge" href="./onnx-demo.html">Back to lane analysis</a>
       </header>
 
       <section class="panel lane_panel pose-panel" aria-labelledby="pose-title">
         <h2 id="pose-title">Shot pose replay</h2>
-        <p class="pose-intro">Standalone preview of the saved pose sample. In the app, the frontend can place this visualization beside the existing Ciclopes video.</p>
+        <p class="pose-intro">Play the sample video alongside its saved 3D pose. Drag the skeleton to rotate the view.</p>
         <div class="pose-toolbar">
           <button id="pose-play" class="secondary-button" type="button" aria-pressed="false" disabled>Play pose</button>
           <span id="pose-status" class="status" role="status" aria-live="polite">Loading pose sample…</span>
@@ -30,7 +31,7 @@
         <div class="pose-media-grid">
           <section class="pose-video-column" aria-label="Sample bowling video">
             <h3>Shot video</h3>
-            <video id="pose-video" class="pose-video" src="/sam3d-pose-shot1.mp4" playsinline muted preload="metadata"></video>
+            <video id="pose-video" class="pose-video" src="./sam3d-pose-shot1.mp4" playsinline muted preload="metadata"></video>
           </section>
           <section class="pose-figure-column" aria-label="SAM 3D pose visualization">
             <h3>3D pose</h3>
@@ -43,6 +44,6 @@
         <p class="pose-note">The sample is saved pose output, not a new SAM inference. Pose frames and video playback are synchronized.</p>
       </section>
     </main>
-    <script type="module" src="/js/pose_test.js"></script>
+    <script type="module" src="./js/pose_test.js"></script>
   </body>
 </html>

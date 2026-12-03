@@ -89,6 +89,30 @@ describe("cached game and Finish flow", () => {
         await vi.waitFor(() => expect(document.getElementById("next_frame").disabled).toBe(false));
     }
 
+    function reachTenth() {
+        for (let shot = 0; shot < 18; shot++) { click("gutter_button"); click("next_frame"); }
+    }
+    function knockPins(count) {
+        const available = [...document.querySelectorAll('.pin:not(:disabled)[aria-pressed="false"]')];
+        for (const pin of available.slice(0, count)) pin.click();
+        click("next_frame");
+    }
+    it.each([
+        [[7, 2], 9], [[7, 3, 10], 20], [[10, 7, 3], 20],
+        [[10, 10, 10], 30], [[10, 0, 10], 20], [[0, 10, 7], 17],
+        [[10, 5, 5], 20], [[10, 0, 5], 15],
+    ])("follows tenth-frame rack resets and bonus eligibility for %j", async (rolls, score) => {
+        await loadGame(); reachTenth();
+        for (let index = 0; index < rolls.length; index++) {
+            const fresh = index === 0 || rolls[index - 1] === 10 || (index === 2 && rolls[0] + rolls[1] === 10);
+            const expected = fresh ? 10 : 10 - rolls[index - 1];
+            expect(document.querySelectorAll('.pin:not(:disabled)')).toHaveLength(expected);
+            knockPins(rolls[index]);
+            expect(document.getElementById("game_status").textContent === "Game complete").toBe(index === rolls.length - 1);
+        }
+        expect(document.querySelector('[data-frame="10"] .frame_total').textContent).toBe(String(score));
+    });
+
     it("opens the first shot of a selected frame without changing game progress", async () => {
         await loadGame();
         document.querySelector('.pin[data-pin="1"]').click();

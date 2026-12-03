@@ -692,3 +692,10 @@ Ciclopes browser inference is packaged with the frontend. Server-based video upl
 Open **Events** (or **Plan month** on Home) to browse months, select a date, and choose **Schedule on this date**. Set an event date for a one-time event; leave it empty and choose a weekday for weekly recurrence. Home’s **This Week** lists only occurrences in the current Monday–Sunday week. Existing recurring events are preserved.
 
 Before deploying this version of the bowling API to SQL Server, back up the database and run `Database/scripts/migrate_event_dates.sql` against `revmetrix-26`. This adds nullable `events.event_date DATE`; existing rows stay unchanged. Then rebuild the hosted API and publish the frontend. SQLite adds the column automatically during initialization.
+
+
+### Saved 3D pose preview
+
+The Ciclopes lane-analysis page links to **Saved 3D pose preview** (`pose-test.html`). This optional preview plays a bundled bowling clip alongside saved SAM 3D skeleton output, synchronized to video playback time. Drag the skeleton to rotate it. The page and bundled assets are included in the GitHub Pages build and require no bowling API or SQL schema changes.
+
+This is **saved sample playback**, not live pose inference for uploaded videos. The current Ciclopes `/fourdbody/run` endpoint returns HTTP 501 because live Pose3D inference is disabled. The normal lane-analysis flow remains separate. See `frontend/POSE-TEST.md` for the integration handoff and API response format.

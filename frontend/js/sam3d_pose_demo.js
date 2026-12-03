@@ -259,7 +259,7 @@ canvas.addEventListener("pointercancel", () => { state.drag = null; });
 window.addEventListener("resize", resizeCanvas);
 
 resizeCanvas();
-fetch("/sam3d-pose-sample.json")
+fetch("./sam3d-pose-sample.json")
   .then((response) => {
     if (!response.ok) throw new Error(`Sample data request failed (${response.status}).`);
     return response.json();

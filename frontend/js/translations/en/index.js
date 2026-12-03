@@ -13,7 +13,10 @@ import analysis from "./analysis.js";
 
 import scheduling from "./scheduling.js";
 
+import pose from "./pose.js";
+
 export default {
+    ...pose,
     ...scheduling,
     ...analysis,
     ...games,
