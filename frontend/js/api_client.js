@@ -108,6 +108,13 @@ export function createBall(_userID, ball) {
     });
 }
 
+export function updateBall(_userID, ballID, ball) {
+    return request(`/balls/${encodeURIComponent(ballID)}`, {
+        method: "PUT",
+        body: JSON.stringify(ball),
+    });
+}
+
 export function deleteBall(_userID, ballID) {
     return request(`/balls/${encodeURIComponent(ballID)}`, {
         method: "DELETE",

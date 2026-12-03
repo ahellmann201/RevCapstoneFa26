@@ -3,7 +3,7 @@
 
 :root {
     --establishment-accent: var(--button-color-1, #d06c01);
-    --establishment-border: none;
+    --establishment-border: var(--appearance-outline);
     --establishment-muted: var(--appearance-muted, #a6bdc3);
     --establishment-surface: var(--appearance-surface, #092b35);
 }
@@ -32,7 +32,7 @@ body {
 .establishments-heading { margin-bottom: 26px; }
 .establishments-eyebrow {
     margin-bottom: 4px;
-    color: var(--establishment-accent);
+    color: var(--appearance-accent-text);
     font-size: .7rem;
     font-weight: bold;
     letter-spacing: .16em;
@@ -54,7 +54,7 @@ body {
     color: var(--button-text-on-primary);
     font: 400 2rem/1 var(--standard-font-family);
     cursor: pointer;
-    box-shadow: 0 6px 20px #0006;
+    box-shadow: 0 6px 20px var(--appearance-shadow);
 }
 .add-establishment:hover, .apply-establishment:hover { background: var(--button-color-2); }
 .establishment-list { display: grid; gap: 12px; list-style: none; }
@@ -75,7 +75,7 @@ body {
     width: 100%;
     padding: 20px;
     border: 1px solid var(--establishment-border);
-    border-radius: 15px;
+    border-radius: var(--card-border-radius);
     background: var(--establishment-surface);
     color: var(--appearance-text, #f5f7f7);
     font: inherit;
@@ -90,26 +90,12 @@ body {
 }
 .establishment-card-title { align-items: baseline; margin-bottom: 12px; }
 .establishment-name { font-size: 1.6rem; line-height: 1.2; font-weight: bold; overflow-wrap: anywhere; }
-.establishment-edit { color: var(--establishment-accent); font-size: .85rem; }
+.establishment-edit { color: var(--appearance-accent-text); font-size: .85rem; }
 .establishment-detail { display: block; margin-top: 4px; color: var(--establishment-muted); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
 .establishment-badges { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 16px; }
 .establishment-badge { border: 1px solid var(--establishment-border); border-radius: 999px; padding: 5px 13px; font-size: .75rem; color: var(--appearance-text-soft, #d6e2e5); }
 .page-status { margin-top: 10px; color: var(--establishment-muted); text-align: center; font-size: .75rem; }
 
-.establishment-dialog {
-    width: min(560px, calc(100% - 32px));
-    max-height: calc(100dvh - 32px);
-    margin: auto;
-    padding: 24px;
-    overflow-y: auto;
-    border: 1px solid var(--establishment-border);
-    border-radius: 24px;
-    background: var(--appearance-raised, #103440);
-    color: var(--appearance-text, #f5f7f7);
-    box-shadow: 0 24px 80px #0008;
-    color-scheme: dark;
-}
-.establishment-dialog::backdrop { background: #001219cc; }
 .dialog-heading { margin-bottom: 24px; }
 .dialog-heading h2 { font-size: 1.6rem; line-height: 1.2; }
 .close-dialog {
@@ -166,7 +152,6 @@ body {
 .establishments-page :focus-visible, .establishment-dialog :focus-visible { outline: 2px solid var(--establishment-accent); outline-offset: 4px; }
 
 @media (max-width: 480px) {
-    .establishment-dialog { padding: 20px 16px; }
     .establishment-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 360px) {

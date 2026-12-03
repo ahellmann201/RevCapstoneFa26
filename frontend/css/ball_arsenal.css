@@ -3,7 +3,7 @@
 :root {
     --ball-arsenal-header-height: 3.5rem;
     --ball-list-item-height: 5rem;
-    --ball-list-item-border-radius: calc(var(--ball-list-item-height) / 3);
+    --ball-list-item-border-radius: var(--card-border-radius);
 }
 
 * {
@@ -51,8 +51,9 @@ navbar {
 .header > button {
     color: var(--app-text);
     height: 48px;
+    min-height: 48px;
     aspect-ratio: 1/1;
-    border-radius: 10px;
+    border-radius: var(--control-border-radius);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -72,18 +73,18 @@ navbar {
     width: 100%;
     height: 100%;
     padding: 0 1rem;
-    border: var(--text-input-border);
+    border: 1px solid var(--appearance-outline);
     border-radius: var(--text-input-border-radius);
-    background: var(--lighter-bg-color);
-    color: var(--text-input-color);
-    font: 16px var(--text-input-font-family);
-    border: none;
-    color: var(--app-text);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    font: 16px var(--standard-font-family);
 }
 
+.ball_search_input::placeholder { color: var(--appearance-muted); opacity: 1; }
+
 .ball_search_input:focus-visible {
-    outline: 2px solid var(--button-color-1);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
 }
 
 .ball_search_suggestions {
@@ -113,7 +114,7 @@ navbar {
     border-bottom: var(--text-input-border);
     background: var(--field-color);
     color: var(--bg-color);
-    font: 16px var(--text-input-font-family);
+    font: 16px var(--standard-font-family);
     text-align: left;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -136,22 +137,25 @@ navbar {
 
 .header svg {
     display: block;
-    width: 90%;
-    height: 90%;
+    width: 24px;
+    height: 24px;
 }
 
 .filter_button {
-    background-color: var(--lighter-bg-color);
-    border: 0;
+    border: 1px solid var(--appearance-outline);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
     cursor: pointer;
 }
+.filter_button:hover { background: var(--appearance-raised); border-color: var(--button-color-2); }
 .add_ball_button {
-    background-color: var(--button-color-1);
-    color: var(--button-text-on-primary);
     border: 0;
+    background: var(--button-color-1);
+    color: var(--button-text-on-primary);
     cursor: pointer;
 }
-.add_ball_button:hover { background-color: var(--button-color-2); }
+.add_ball_button:hover { background: var(--button-color-2); }
+.header > button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 
 .ball_list_container {
     position: fixed;
@@ -178,14 +182,16 @@ navbar {
     display: block;
     background-color: var(--lighter-bg-color);
     min-height: var(--ball-list-item-height);
+    border: 1px solid var(--appearance-outline);
     border-radius: var(--ball-list-item-border-radius);
-    margin: 0.5rem 1rem;
+    margin: 0.75rem 1rem;
     overflow: hidden;
     text-wrap: wrap;
 }
 
 .ball_list_item.active {
     height: auto;
+    background-color: var(--appearance-current);
 }
 
 .ball_list_item_header {
@@ -194,55 +200,86 @@ navbar {
     justify-content: space-between;
     gap: 1rem;
     min-height: var(--ball-list-item-height);
-    padding: 0 1rem;
+    padding: 0.75rem 1.25rem;
 }
 
 .ball_name {
-    display: block;
+    display: -webkit-box;
     min-width: 0;
     flex: 1;
-    min-height: 1.2em;
-    padding: 0;
-    border: 0;
-    outline: 0;
-    resize: none;
-    overflow: hidden;
-    background: transparent;
     color: var(--app-text);
-    font-size: clamp(0.9rem, 4vw, 1.15rem);
+    font-family: var(--standard-font-family);
+    font-size: clamp(1.3rem, 4.5vw, 1.6rem);
+    font-weight: 600;
     line-height: 1.2;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     white-space: pre-wrap;
+    text-overflow: ellipsis;
     overflow-wrap: anywhere;
     word-break: break-word;
 }
 
 .ball_expand_button {
+    min-height: var(--control-min-height);
+    padding: 0.5rem 1rem;
     border: 0;
-    background-color: var(--button-color-1);
+    border-radius: var(--control-border-radius);
+    background: var(--button-color-1);
     color: var(--button-text-on-primary);
     cursor: pointer;
-    font-size: 1.5rem;
-    padding: 0.5rem;
-    border-radius: 1rem;
+    font: bold 1rem var(--standard-font-family);
 }
+.ball_expand_button:hover { background: var(--button-color-2); }
+.ball_expand_button[aria-expanded="true"] { background: var(--button-color-2); }
 
 .ball_details {
-    padding: 1rem 1rem;
+    padding: 1rem 1.25rem 1.25rem;
+    border-top: 1px solid var(--appearance-outline);
     color: var(--app-text);
-    background-color: var(--lighter-bg-color-2);
+    background-color: transparent;
     font-size: 1.5rem;
     line-height: 2.5rem;
 }
 
-.ball_delete_button {
+.ball_details_actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
     margin-top: 0.75rem;
+}
+
+.ball_delete_button {
+    min-height: var(--control-min-height);
     padding: 0.5rem 1rem;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--control-border-radius);
     background: var(--error-color);
-    color: var(--app-text);
+    color: var(--off-white);
     font-size: 1rem;
+    font-weight: bold;
     cursor: pointer;
+}
+.ball_delete_button:hover { filter: brightness(1.08); }
+
+.ball_edit_button {
+    min-height: var(--control-min-height);
+    margin-left: auto;
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: var(--control-border-radius);
+    background: var(--button-color-1);
+    color: var(--button-text-on-primary);
+    font: bold 1rem var(--standard-font-family);
+    cursor: pointer;
+}
+.ball_edit_button:hover { background: var(--button-color-2); }
+.ball_details_actions :focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
 }
 
 .ball_image_container {
@@ -254,24 +291,79 @@ navbar {
 }
 
 .ball_popup {
-    max-width: 480px;
-    padding: 0;
+    position: fixed;
+    inset: 0;
+    width: min(560px, calc(100% - 32px));
+    max-width: 560px;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow-y: auto;
+    border: 1px solid var(--appearance-outline);
+    border-radius: 24px;
+    background: var(--appearance-raised);
+    color: var(--appearance-text);
+    box-shadow: 0 24px 80px var(--appearance-shadow);
+    font-family: var(--standard-font-family);
+    transition: transform 0.2s ease;
 }
+#filter-balls-popup { height: fit-content; }
+#add-ball-popup { height: fit-content; }
 
+.auth_popup.ball_popup[open] {
+    display: flex;
+    flex-direction: column;
+}
+.ball_popup::backdrop { background: var(--appearance-overlay); }
+.ball_popup.is_entering,
+.ball_popup.is_switching_out { transform: translateY(8px) scale(0.98); }
+.ball_popup .popup_drag_area { display: none; }
 .ball_popup .popup_content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     width: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+}
+.ball_popup .popup_content h2 {
+    margin: 0 0 24px;
+    text-align: left;
+    font-size: 1.6rem;
+    line-height: 1.2;
+}
+.ball_popup .popup_content label { margin-bottom: 7px; }
+.ball_popup .popup_content input.text_input {
+    min-height: 48px;
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+}
+.ball_popup .popup_content input.text_input::placeholder { color: var(--appearance-muted); opacity: 1; }
+.ball_popup .popup_content input:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+#add-ball-form,
+#ball-filter-form {
+    display: flex;
+    flex-direction: column;
 }
 
 .ball_popup .ball_color_input {
     display: block;
     width: 100%;
-    min-height: 50px;
-    margin-bottom: 1.25rem;
-    border: var(--text-input-border);
-    border-radius: var(--text-input-border-radius);
-    background: var(--text-input-background);
-    color: var(--text-input-color);
-    font: 16px var(--text-input-font-family);
+    min-height: 48px;
+    margin-bottom: 16px;
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    font: 16px var(--standard-font-family);
 }
 
 .ball_popup .ball_color_input {
@@ -289,13 +381,13 @@ navbar {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: 50px;
+    min-height: 48px;
     padding: 0.75rem 1rem;
-    border: var(--text-input-border);
-    border-radius: var(--text-input-border-radius);
-    background: var(--text-input-background);
-    color: var(--text-input-color);
-    font: 16px var(--text-input-font-family);
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    font: 16px var(--standard-font-family);
     text-align: left;
     -webkit-tap-highlight-color: transparent;
 }
@@ -311,8 +403,8 @@ navbar {
 
 .ball_popup .ball_core_picker_trigger:focus-visible,
 .ball_popup .ball_color_input:focus-visible {
-    outline: 2px solid var(--button-color-1);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
 }
 
 .ball_popup .ball_core_picker_options {
@@ -325,9 +417,9 @@ navbar {
     left: 0;
     max-height: 12rem;
     overflow: hidden;
-    border: var(--text-input-border);
-    border-radius: var(--text-input-border-radius);
-    background: var(--text-input-background);
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
     box-shadow: var(--popup-shadow);
 }
 
@@ -340,9 +432,9 @@ navbar {
     padding: 0.6rem 1rem;
     border: 0;
     border-radius: 0;
-    background: var(--text-input-background);
-    color: var(--text-input-color);
-    font: 16px var(--text-input-font-family);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    font: 16px var(--standard-font-family);
     text-align: left;
     -webkit-tap-highlight-color: transparent;
 }
@@ -350,7 +442,7 @@ navbar {
 .ball_popup .ball_core_picker_options button:hover,
 .ball_popup .ball_core_picker_options button:focus-visible,
 .ball_popup .ball_core_picker_options button[aria-selected="true"] {
-    background: var(--field-entry-color-2);
+    background: var(--appearance-raised);
     outline: none;
 }
 
@@ -359,7 +451,6 @@ navbar {
     gap: 0.75rem;
     margin-top: 0.5rem;
 }
-
 .ball_popup_actions button {
     flex: 1 1 0;
     width: 0;
@@ -368,16 +459,20 @@ navbar {
 }
 
 .ball_popup_actions .popup_close {
-    background: var(--field-entry-color-1);
+    border: 1px solid var(--appearance-outline);
+    background: var(--appearance-current);
+    color: var(--appearance-text);
 }
 
 .ball_popup_actions .popup_clear {
-    background: var(--field-color);
+    border: 1px solid var(--appearance-outline);
+    background: transparent;
+    color: var(--appearance-text);
 }
 
 .ball_popup_actions .ball_delete_confirm {
     background: var(--error-color);
-    color: var(--app-text);
+    color: var(--off-white);
 }
 
 .ball_popup_actions button:disabled {
@@ -390,6 +485,117 @@ navbar {
     color: var(--error-color);
 }
 
+.ball-entry-dialog .dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.ball-entry-dialog .dialog-heading h2 { font-size: 1.6rem; line-height: 1.2; }
+.ball-entry-dialog[open] { display: flex; flex-direction: column; }
+.ball-entry-dialog :is(#add-ball-form, #ball-filter-form) { min-height: 0; }
+.ball-entry-dialog .close-dialog {
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid var(--appearance-outline);
+    border-radius: var(--control-border-radius);
+    background: transparent;
+    color: var(--appearance-muted);
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+.ball-entry-dialog .close-dialog:hover { background: var(--appearance-current); color: var(--appearance-text); }
+.ball-entry-dialog .establishment-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.ball-entry-dialog .establishment-field {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    color: var(--appearance-text-soft);
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+.ball-entry-dialog .establishment-field:has([name="ball_name"]),
+.ball-entry-dialog .establishment-field:has([name="weight"]) { grid-column: 1 / -1; }
+.ball-entry-dialog .ball_color_field { grid-column: 1 / -1; }
+.ball-entry-dialog .establishment-field input {
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    font: 400 1rem var(--standard-font-family);
+}
+.ball-entry-dialog .establishment-field input::placeholder { color: var(--appearance-muted); opacity: 1; }
+.ball-entry-dialog .establishment-field input:focus-visible,
+.ball-entry-dialog .ball_core_picker_trigger:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+.ball-entry-dialog .ball_color_input {
+    display: block;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--appearance-outline-strong);
+    border-radius: var(--control-border-radius);
+    background: var(--appearance-surface);
+    color: var(--appearance-text);
+    appearance: auto;
+    -webkit-appearance: auto;
+    cursor: pointer;
+}
+.ball-entry-dialog .ball_color_input::-webkit-color-swatch-wrapper { padding: 3px; }
+.ball-entry-dialog .ball_color_input::-webkit-color-swatch {
+    border: 0;
+    border-radius: calc(var(--control-border-radius) - 5px);
+}
+.ball-entry-dialog .ball_color_input::-moz-color-swatch {
+    border: 0;
+    border-radius: calc(var(--control-border-radius) - 5px);
+}
+.ball-entry-dialog .ball_core_field { align-content: start; }
+.ball-entry-dialog .ball_core_picker { margin: 0; }
+.ball-entry-dialog .ball_popup_error { grid-column: 1 / -1; }
+.ball-entry-dialog .dialog-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+}
+.ball-entry-dialog .dialog-actions button {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    padding: 12px 16px;
+    border-radius: 15px;
+    font: bold 1.1rem var(--standard-font-family);
+    cursor: pointer;
+}
+.ball-entry-dialog .cancel-establishment {
+    border: 1px solid var(--appearance-outline);
+    background: var(--appearance-current);
+    color: var(--appearance-text);
+}
+.ball-entry-dialog .cancel-establishment:hover { background: var(--appearance-raised); }
+.ball-entry-dialog .apply-establishment {
+    border: 0;
+    background: var(--button-color-1);
+    color: var(--button-text-on-primary);
+}
+.ball-entry-dialog .popup_primary { border: 0; }
+.ball-entry-dialog .apply-establishment:hover { background: var(--button-color-2); }
+.ball-entry-dialog .dialog-actions button:disabled { cursor: wait; opacity: 0.65; }
+.ball-entry-dialog :focus-visible { outline-offset: 4px; }
+
 .no_balls_container {
     display: flex;
     flex-direction: column;
@@ -399,11 +605,27 @@ navbar {
     font-size: 1.5rem;
 }
 .no_balls_add_button {
+    min-height: var(--control-min-height);
     background-color: var(--button-color-1);
     color: var(--button-text-on-primary);
-    padding: 0.5rem;
+    padding: 0.5rem 1rem;
     border: none;
-    border-radius: 10px;
-    font-size: 1.5rem;
+    border-radius: var(--control-border-radius);
+    font: bold 1rem var(--standard-font-family);
     margin-top: 1rem;
+}
+.no_balls_add_button:hover { background: var(--button-color-2); }
+
+@media (max-width: 560px) {
+    .ball_popup { padding: 20px 16px; }
+}
+
+@media (max-width: 480px) {
+    .ball-entry-dialog .establishment-fields { grid-template-columns: minmax(0, 1fr); }
+    .ball-entry-dialog .establishment-field:has([name="ball_name"]),
+    .ball-entry-dialog .establishment-field:has([name="weight"]) { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ball_popup { transition: none; }
 }

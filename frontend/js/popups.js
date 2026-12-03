@@ -217,94 +217,120 @@ export function createAuthPopup(type) {
     );
 }
 
+let ballPopupConfirmHandler = null;
+
+function hasCurrentBallPopupFields(popup) {
+    const requiredFieldIds = [
+        "new-ball-name",
+        "new-ball-color",
+        "new-ball-core",
+        "new-ball-core-trigger",
+        "new-ball-weight",
+    ];
+    const form = popup?.querySelector("#add-ball-form");
+    const hasRequiredFields = requiredFieldIds.every(
+        (fieldId) => form?.querySelector(`#${fieldId}`),
+    );
+    return popup?.dataset.editorVersion === "8" && hasRequiredFields;
+}
+
 export function createBallPopup(onConfirm) {
-    if (document.getElementById("add-ball-popup")) return;
+    ballPopupConfirmHandler = onConfirm;
+    const existingPopup = document.getElementById("add-ball-popup");
+    if (hasCurrentBallPopupFields(existingPopup)) return;
+    existingPopup?.remove();
 
     document.body.insertAdjacentHTML("beforeend", `
         <dialog
             id="add-ball-popup"
-            class="auth_popup ball_popup"
+            class="app-modal-dialog ball_popup ball-entry-dialog"
             aria-labelledby="add-ball-title"
+            data-editor-version="8"
         >
-            <div class="popup_drag_area">
-                <span class="popup_handle"></span>
-            </div>
+            <form id="add-ball-form" autocomplete="off">
+                <header class="dialog-heading">
+                    <h2 id="add-ball-title">Add a Ball</h2>
+                    <button class="close-dialog" type="button" aria-label="Close">&times;</button>
+                </header>
 
-            <div class="popup_content">
-                <h2 id="add-ball-title">Add a Ball</h2>
-
-                <form id="add-ball-form" autocomplete="off">
-                    <label for="new-ball-name">Ball name</label>
-                    <input
-                        class="text_input"
-                        id="new-ball-name"
-                        name="ball_name"
-                        type="text"
-                        autocomplete="off"
-                        placeholder="Ball name"
-                        maxlength="255"
-                        required
-                    >
-
-                    <label for="new-ball-color" data-i18n="Color">Color</label>
-                    <input
-                        class="ball_color_input"
-                        id="new-ball-color"
-                        name="color"
-                        type="color"
-                        required
-                    >
-
-                    <label id="new-ball-core-label" for="new-ball-core-trigger">Core type</label>
-                    <div class="ball_core_picker">
-                        <input id="new-ball-core" name="core_type" type="hidden">
-                        <button
-                            class="ball_core_picker_trigger"
-                            id="new-ball-core-trigger"
-                            type="button"
-                            aria-labelledby="new-ball-core-label new-ball-core-trigger"
-                            aria-haspopup="listbox"
-                            aria-expanded="false"
-                            aria-controls="new-ball-core-options"
-                        >Select a core type</button>
-                        <div
-                            class="ball_core_picker_options"
-                            id="new-ball-core-options"
-                            role="listbox"
-                            aria-labelledby="new-ball-core-label"
-                            hidden
+                <div class="establishment-fields">
+                    <label class="establishment-field" for="new-ball-name">Ball name
+                        <input
+                            class="text_input"
+                            id="new-ball-name"
+                            name="ball_name"
+                            type="text"
+                            autocomplete="off"
+                            placeholder="Ball name"
+                            maxlength="255"
+                            required
                         >
-                            <button type="button" role="option" aria-selected="false" data-value="Symmetric">Symmetric</button>
-                            <button type="button" role="option" aria-selected="false" data-value="Asymmetric">Asymmetric</button>
+                    </label>
+
+                    <div class="establishment-field ball_color_field">
+                        <label for="new-ball-color" data-i18n="Color">Color</label>
+                        <input
+                            class="ball_color_input"
+                            id="new-ball-color"
+                            name="color"
+                            type="color"
+                            required
+                        >
+                    </div>
+
+                    <div class="establishment-field ball_core_field">
+                        <label id="new-ball-core-label" for="new-ball-core-trigger">Core type</label>
+                        <div class="ball_core_picker">
+                            <input id="new-ball-core" name="core_type" type="hidden">
+                            <button
+                                class="ball_core_picker_trigger"
+                                id="new-ball-core-trigger"
+                                type="button"
+                                aria-labelledby="new-ball-core-label new-ball-core-trigger"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                aria-controls="new-ball-core-options"
+                            >Select a core type</button>
+                            <div
+                                class="ball_core_picker_options"
+                                id="new-ball-core-options"
+                                role="listbox"
+                                aria-labelledby="new-ball-core-label"
+                                hidden
+                            >
+                                <button type="button" role="option" aria-selected="false" data-value="Symmetric">Symmetric</button>
+                                <button type="button" role="option" aria-selected="false" data-value="Asymmetric">Asymmetric</button>
+                            </div>
                         </div>
                     </div>
 
-                    <label for="new-ball-weight">Weight (lbs)</label>
-                    <input
-                        class="text_input"
-                        id="new-ball-weight"
-                        name="weight"
-                        type="number" min="1" max="16"
-                        step="1"
-                        placeholder="e.g. 14"
-                        required
-                    >
+                    <label class="establishment-field" for="new-ball-weight">Weight (lbs)
+                        <input
+                            class="text_input"
+                            id="new-ball-weight"
+                            name="weight"
+                            type="number" min="1" max="16"
+                            step="1"
+                            placeholder="e.g. 14"
+                            required
+                        >
+                    </label>
+                </div>
 
-                    <p class="ball_popup_error" id="add-ball-error" role="alert" hidden></p>
+                <p class="ball_popup_error" id="add-ball-error" role="alert" hidden></p>
 
-                    <div class="ball_popup_actions">
-                        <button class="popup_close" type="button" data-i18n="Cancel">Cancel</button>
-                        <button class="popup_primary" type="submit">Confirm</button>
-                    </div>
-                </form>
-            </div>
+                <footer class="dialog-actions ball_popup_actions">
+                    <button class="cancel-establishment" type="button" data-i18n="Cancel">Cancel</button>
+                    <button class="apply-establishment" type="submit">Confirm</button>
+                </footer>
+            </form>
         </dialog>
     `);
 
     const popup = document.getElementById("add-ball-popup");
-    setupPopupDrag(popup);
     const form = popup.querySelector("#add-ball-form");
     const confirmButton = form.querySelector('[type="submit"]');
+    const title = popup.querySelector("#add-ball-title");
     const errorMessage = popup.querySelector("#add-ball-error");
     const colorInput = form.querySelector("#new-ball-color");
     const coreInput = form.querySelector("#new-ball-core");
@@ -314,7 +340,8 @@ export function createBallPopup(onConfirm) {
     const corePlaceholder = "Select a core type";
 
     const themeBallColor = getComputedStyle(document.documentElement)
-        .getPropertyValue("--button-color-1").trim();
+        .getPropertyValue("--button-color-1")
+        .trim();
     colorInput.value = themeBallColor;
     colorInput.setAttribute("value", themeBallColor);
 
@@ -353,11 +380,22 @@ export function createBallPopup(onConfirm) {
         });
     });
 
-    form.querySelector(".popup_close").addEventListener("click", () => {
+    function resetBallForm() {
         form.reset();
         resetCorePicker();
+        delete popup.dataset.ballId;
+        title.textContent = "Add a Ball";
+        confirmButton.textContent = "Confirm";
         errorMessage.hidden = true;
-    });
+    }
+
+    function closeBallPopup() {
+        resetBallForm();
+        popup.close();
+    }
+
+    popup.querySelector(".close-dialog").addEventListener("click", closeBallPopup);
+    form.querySelector(".cancel-establishment").addEventListener("click", closeBallPopup);
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -371,15 +409,17 @@ export function createBallPopup(onConfirm) {
             return;
         }
         confirmButton.disabled = true;
+        const ballID = popup.dataset.ballId;
 
         try {
             const values = Object.fromEntries(new FormData(form));
-            await onConfirm?.(values);
-            form.reset();
-            resetCorePicker();
+            await onConfirm?.(values, ballID);
+            resetBallForm();
             popup.close();
         } catch (error) {
-            errorMessage.textContent = error?.message || "Could not add this ball.";
+            errorMessage.textContent = error?.message || (ballID
+                ? "Could not update this ball."
+                : "Could not add this ball.");
             errorMessage.hidden = false;
         } finally {
             confirmButton.disabled = false;
@@ -397,17 +437,17 @@ export function createBallFilterPopup(onApply) {
     document.body.insertAdjacentHTML("beforeend", `
         <dialog
             id="filter-balls-popup"
-            class="auth_popup ball_popup"
+            class="app-modal-dialog ball_popup ball-entry-dialog"
             aria-labelledby="filter-balls-title"
         >
-            <div class="popup_drag_area">
-                <span class="popup_handle"></span>
-            </div>
+            <form id="ball-filter-form">
+                <header class="dialog-heading">
+                    <h2 id="filter-balls-title">Filter Balls</h2>
+                    <button class="close-dialog" type="button" aria-label="Close">&times;</button>
+                </header>
 
-            <div class="popup_content">
-                <h2 id="filter-balls-title">Filter Balls</h2>
-                <form id="ball-filter-form">
-                    <label for="filter-weight-min">Minimum weight (lbs)</label>
+                <div class="establishment-fields">
+                    <label class="establishment-field" for="filter-weight-min">Minimum weight (lbs)
                     <input
                         class="text_input"
                         id="filter-weight-min"
@@ -416,8 +456,9 @@ export function createBallFilterPopup(onApply) {
                         step="1"
                         placeholder="No minimum"
                     >
+                    </label>
 
-                    <label for="filter-weight-max">Maximum weight (lbs)</label>
+                    <label class="establishment-field" for="filter-weight-max">Maximum weight (lbs)
                     <input
                         class="text_input"
                         id="filter-weight-max"
@@ -426,45 +467,47 @@ export function createBallFilterPopup(onApply) {
                         step="1"
                         placeholder="No maximum"
                     >
+                    </label>
 
-                    <label id="filter-core-label" for="filter-core-trigger">Core type</label>
-                    <div class="ball_core_picker">
-                        <input id="filter-core-type" name="core_type" type="hidden">
-                        <button
-                            class="ball_core_picker_trigger"
-                            id="filter-core-trigger"
-                            type="button"
-                            aria-labelledby="filter-core-label filter-core-trigger"
-                            aria-haspopup="listbox"
-                            aria-expanded="false"
-                            aria-controls="filter-core-options"
-                        >Any core</button>
-                        <div
-                            class="ball_core_picker_options"
-                            id="filter-core-options"
-                            role="listbox"
-                            aria-labelledby="filter-core-label"
-                            hidden
-                        >
-                            <button type="button" role="option" aria-selected="true" data-value="">Any core</button>
-                            <button type="button" role="option" aria-selected="false" data-value="Symmetric">Symmetric</button>
-                            <button type="button" role="option" aria-selected="false" data-value="Asymmetric">Asymmetric</button>
+                    <div class="establishment-field ball_core_field">
+                        <label id="filter-core-label" for="filter-core-trigger">Core type</label>
+                        <div class="ball_core_picker">
+                            <input id="filter-core-type" name="core_type" type="hidden">
+                            <button
+                                class="ball_core_picker_trigger"
+                                id="filter-core-trigger"
+                                type="button"
+                                aria-labelledby="filter-core-label filter-core-trigger"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                aria-controls="filter-core-options"
+                            >Any core</button>
+                            <div
+                                class="ball_core_picker_options"
+                                id="filter-core-options"
+                                role="listbox"
+                                aria-labelledby="filter-core-label"
+                                hidden
+                            >
+                                <button type="button" role="option" aria-selected="true" data-value="">Any core</button>
+                                <button type="button" role="option" aria-selected="false" data-value="Symmetric">Symmetric</button>
+                                <button type="button" role="option" aria-selected="false" data-value="Asymmetric">Asymmetric</button>
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <p class="ball_popup_error" id="filter-balls-error" role="alert" hidden></p>
-                    <div class="ball_popup_actions">
-                        <button class="popup_clear" type="button">Clear</button>
-                        <button class="popup_close" type="button" data-i18n="Cancel">Cancel</button>
-                        <button class="popup_primary" type="submit">Apply</button>
-                    </div>
-                </form>
-            </div>
+                <p class="ball_popup_error" id="filter-balls-error" role="alert" hidden></p>
+                <footer class="dialog-actions ball_popup_actions">
+                    <button class="cancel-establishment" type="button" data-i18n="Cancel">Cancel</button>
+                    <button class="popup_clear" type="button">Clear</button>
+                    <button class="popup_primary" type="submit">Apply</button>
+                </footer>
+            </form>
         </dialog>
     `);
 
     const popup = document.getElementById("filter-balls-popup");
-    setupPopupDrag(popup);
 
     const form = popup.querySelector("#ball-filter-form");
     const errorMessage = popup.querySelector("#filter-balls-error");
@@ -508,9 +551,13 @@ export function createBallFilterPopup(onApply) {
         });
     });
 
-    form.querySelector(".popup_close").addEventListener("click", () => {
+    function closeFilterPopup() {
         resetFilterForm();
-    });
+        popup.close();
+    }
+
+    popup.querySelector(".close-dialog").addEventListener("click", closeFilterPopup);
+    form.querySelector(".cancel-establishment").addEventListener("click", closeFilterPopup);
 
     clearButton.addEventListener("click", async () => {
         resetFilterForm();
@@ -663,14 +710,57 @@ export function openBallFilterPopup(filters = {}) {
         option.setAttribute("aria-selected", String(option === selectedCore));
     });
 
-    openPopupWithAnimation(popup);
+    if (!popup.open) popup.showModal();
 }
 
-export function openBallPopup() {
-    const popup = document.getElementById("add-ball-popup");
-    if (!popup || popup.open) return;
+export function openBallPopup(ball = null) {
+    let popup = document.getElementById("add-ball-popup");
+    if (!hasCurrentBallPopupFields(popup)) {
+        createBallPopup(ballPopupConfirmHandler);
+        popup = document.getElementById("add-ball-popup");
+    }
+    if (!popup || !hasCurrentBallPopupFields(popup) || popup.open) return;
 
-    openPopupWithAnimation(popup);
+    const form = popup.querySelector("#add-ball-form");
+    const title = popup.querySelector("#add-ball-title");
+    const confirmButton = form.querySelector('[type="submit"]');
+    const nameInput = form.querySelector("#new-ball-name");
+    const colorInput = form.querySelector("#new-ball-color");
+    const coreInput = form.querySelector("#new-ball-core");
+    const coreTrigger = form.querySelector("#new-ball-core-trigger");
+    const coreOptions = popup.querySelector("#new-ball-core-options");
+    const weightInput = form.querySelector("#new-ball-weight");
+    const errorMessage = popup.querySelector("#add-ball-error");
+    const coreOptionButtons = [...popup.querySelectorAll('#new-ball-core-options [role="option"]')];
+
+    form.reset();
+    delete popup.dataset.ballId;
+    errorMessage.hidden = true;
+    coreOptions.hidden = true;
+    coreTrigger.setAttribute("aria-expanded", "false");
+    if (ball) {
+        popup.dataset.ballId = String(ball.ball_id);
+        nameInput.value = ball.ball_name ?? "";
+        colorInput.value = ball.color ?? colorInput.defaultValue;
+        coreInput.value = ball.core_type ?? "";
+        weightInput.value = ball.weight ?? "";
+        const selectedCore = coreOptionButtons.find(
+            (option) => option.dataset.value === coreInput.value,
+        );
+        coreTrigger.textContent = selectedCore?.textContent ?? "Select a core type";
+        coreOptionButtons.forEach((option) => {
+            option.setAttribute("aria-selected", String(option === selectedCore));
+        });
+        title.textContent = "Edit Ball";
+        confirmButton.textContent = "Save Changes";
+    } else {
+        coreInput.value = "";
+        coreTrigger.textContent = "Select a core type";
+        coreOptionButtons.forEach((option) => option.setAttribute("aria-selected", "false"));
+        title.textContent = "Add a Ball";
+        confirmButton.textContent = "Confirm";
+    }
+    popup.showModal();
 }
 
 function openPopupWithAnimation(popup) {

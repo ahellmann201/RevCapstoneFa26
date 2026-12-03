@@ -53,13 +53,13 @@ body {
     background-color: var(--button-color-1);
     color: var(--button-text-on-primary);
     border: none;
-    font-family: 'Jaldi', sans-serif;
+    font-family: var(--standard-font-family);
 }
 .button_2 {
     background-color: var(--button-color-2);
     color: var(--off-black);
     border: none;
-    font-family: 'Jaldi', sans-serif;
+    font-family: var(--standard-font-family);
 }
 
 input {
@@ -67,10 +67,10 @@ input {
 }
 
 .text_input {
-    border: 1px solid #c5ccce;
-    border-radius: 12px;
-    background: white;
-    color: var(--bg-color);
+    border: var(--text-input-border);
+    border-radius: var(--control-border-radius);
+    background: var(--text-input-background);
+    color: var(--text-input-color);
 }
 
 .hidden {
@@ -82,7 +82,37 @@ input {
     dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 }
 
-:root { color-scheme: dark; --app-text: #f0f0f0; --settings-surface: #153640; --settings-muted: #b6cbd1; }
+:root {
+    color-scheme: dark;
+    --app-text: var(--off-white);
+    --settings-surface: #153640;
+    --settings-muted: #b6cbd1;
+
+    /* Shared surfaces and text colors used throughout the app. */
+    --appearance-surface: #092b35;
+    --appearance-raised: #103440;
+    --appearance-navigation: #062630;
+    --appearance-outline: #31505a;
+    --appearance-outline-strong: #52717b;
+    --appearance-text: var(--app-text);
+    --appearance-text-soft: #d6e2e5;
+    --appearance-muted: #a6bdc3;
+    --appearance-label: #d6e2e5;
+    --appearance-current: #19363c;
+    --appearance-shot: #213b42;
+    --appearance-disabled: #304951;
+    --appearance-selected: #254e57;
+    --appearance-highlight: #e79f40;
+    --appearance-accent-text: var(--button-color-1);
+    --appearance-border-subtle: rgb(255 255 255 / 12%);
+    --appearance-overlay: rgb(0 18 25 / 80%);
+    --appearance-shadow: rgb(0 0 0 / 35%);
+
+    --control-border-radius: 12px;
+    --card-border-radius: 16px;
+    --control-min-height: 44px;
+    --focus-ring-color: var(--button-color-2);
+}
 :root[data-theme="light"] {
  color-scheme: light; --bg-color: #f1f6f7; --lighter-bg-color: #e2edf0; --lighter-bg-color-2: #d0e1e6; --app-text: #162f38; --settings-surface: #ffffff; --settings-muted: #49646e;
  --appearance-surface: #ffffff;
@@ -98,8 +128,53 @@ input {
  --appearance-shot: #e3eef0;
  --appearance-disabled: #d5e0e4;
  --appearance-selected: #f7dfbd;
+ --appearance-highlight: #8a4f00;
+ --appearance-accent-text: #8a4f00;
+ --appearance-border-subtle: rgb(22 47 56 / 18%);
+ --appearance-overlay: rgb(22 47 56 / 46%);
+ --appearance-shadow: rgb(22 47 56 / 18%);
 }
 body { color: var(--app-text); }
+
+.app-modal-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(560px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow-y: auto;
+    border: 1px solid var(--appearance-outline);
+    border-radius: 24px;
+    background: var(--appearance-raised);
+    color: var(--appearance-text);
+    box-shadow: 0 24px 80px var(--appearance-shadow);
+    color-scheme: inherit;
+}
+
+.app-modal-dialog::backdrop {
+    background: var(--appearance-overlay);
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: var(--standard-font-family);
+}
+
+button {
+    font-size: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .app-modal-dialog { padding: 20px 16px; }
+}
 
 :root[data-theme="light"] { --text-input-color: #162f38; }
 :root[data-theme="light"] .text_input { color: #162f38; }

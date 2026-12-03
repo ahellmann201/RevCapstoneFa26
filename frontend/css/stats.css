@@ -3,7 +3,7 @@
 
 :root {
     --stats-accent: var(--button-color-1, #d06c01);
-    --stats-highlight: var(--button-color-2, #e79f40);
+    --stats-highlight: var(--appearance-highlight);
     --stats-muted: var(--appearance-muted, #a6bdc3);
     --stats-surface: var(--appearance-surface, #092b35);
 }
@@ -41,8 +41,8 @@ body {
 .stat-card {
     min-height: 150px;
     padding: 20px;
-    border: 1px solid #ffffff1c;
-    border-radius: 18px;
+    border: 1px solid var(--appearance-border-subtle);
+    border-radius: var(--card-border-radius);
     background: var(--stats-surface);
 }
 .stat-label { color: var(--appearance-text-soft, #d6e2e5); font-size: .9rem; }
@@ -60,7 +60,7 @@ body {
     gap: 10px;
     margin-bottom: 14px;
     padding: 14px;
-    border: 1px solid #ffffff1c;
+    border: 1px solid var(--appearance-border-subtle);
     border-radius: 16px;
     background: var(--appearance-navigation, #062630);
 }
@@ -88,7 +88,7 @@ body {
     width: 100%;
     min-height: 42px;
     padding: 7px 9px;
-    border: 1px solid #ffffff28;
+    border: 1px solid var(--appearance-outline);
     border-radius: 9px;
     background: var(--stats-surface);
     color: var(--app-text);
@@ -115,7 +115,7 @@ body {
     width: 100%;
     min-height: 42px;
     padding: 7px 40px 7px 9px;
-    border: 1px solid #ffffff28;
+    border: 1px solid var(--appearance-outline);
     border-radius: 9px;
     background: var(--stats-surface);
     color: var(--app-text);
@@ -141,10 +141,10 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid #ffffff35;
+    border: 1px solid var(--appearance-outline-strong);
     border-radius: 12px;
     background: var(--stats-surface);
-    box-shadow: 0 10px 24px #0008;
+    box-shadow: 0 10px 24px var(--appearance-shadow);
 }
 .filter-select-opens-above .filter-select-menu { top: auto; bottom: calc(100% + 6px); }
 .filter-select-menu[hidden] { display: none; }
@@ -192,7 +192,7 @@ body {
 .clear-filters {
     min-height: 42px;
     padding: 7px 12px;
-    border: 1px solid #ffffff28;
+    border: 1px solid var(--appearance-outline);
     border-radius: 9px;
     background: transparent;
     color: var(--appearance-text-soft, #d6e2e5);
@@ -202,7 +202,7 @@ body {
 .clear-filters:hover { border-color: var(--stats-highlight); color: var(--stats-highlight); }
 .stats-status {
     padding: 22px;
-    border: 1px solid #ffffff1c;
+    border: 1px solid var(--appearance-border-subtle);
     border-radius: 16px;
     background: var(--appearance-navigation, #062630);
     color: var(--stats-muted);
@@ -211,8 +211,8 @@ body {
 .recent-games { display: grid; gap: 10px; list-style: none; }
 .recent-game {
     overflow: hidden;
-    border: 1px solid #ffffff1c;
-    border-radius: 15px;
+    border: 1px solid var(--appearance-border-subtle);
+    border-radius: var(--card-border-radius);
     background: var(--stats-surface);
 }
 .recent-game-link {

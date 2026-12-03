@@ -94,6 +94,11 @@ export async function createBall(ball) {
     return API.createBall(getUserID(), ball);
 }
 
+export async function updateBall(ballID, ball) {
+    if (isUnavailable()) return DB_UNAVAILABLE;
+    return API.updateBall(getUserID(), ballID, ball);
+}
+
 export async function deleteBall(ballID) {
     if (isUnavailable()) return DB_UNAVAILABLE;
     return API.deleteBall(getUserID(), ballID);
@@ -183,6 +188,16 @@ export async function createBallForCurrentUser(ball) {
         throw new Error("The database is currently unavailable.");
     }
     return createdBall;
+}
+
+/** Updates one of the signed-in user's balls. */
+export async function updateBallForCurrentUser(ballID, ball) {
+    if (!hasAuthToken()) throw new Error("Please log in to edit a ball.");
+    const updatedBall = await updateBall(ballID, ball);
+    if (updatedBall === DB_UNAVAILABLE) {
+        throw new Error("The database is currently unavailable.");
+    }
+    return updatedBall;
 }
 
 /** Deletes one of the signed-in user's balls. */

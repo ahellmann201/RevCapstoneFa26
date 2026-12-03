@@ -2,13 +2,13 @@
 @import "/css/navbar.css";
 
 :root {
-    --history-highlight: var(--button-color-2);
+    --history-highlight: var(--appearance-highlight);
     --history-muted: var(--appearance-muted, #a6bdc3);
     --history-surface: var(--appearance-surface, #092b35);
-    --history-border: #ffffff24;
+    --history-border: var(--appearance-border-subtle);
 }
 
-body { min-height: 100dvh; background: var(--bg-color); color: var(--off-white); font-family: var(--standard-font-family); overflow-x: hidden; }
+body { min-height: 100dvh; background: var(--bg-color); color: var(--app-text); font-family: var(--standard-font-family); overflow-x: hidden; }
 .game-info-page { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 56px; }
 .page-heading { margin-bottom: 24px; }
 .eyebrow { color: var(--history-highlight); font-size: .72rem; font-weight: bold; letter-spacing: .16em; }
@@ -16,13 +16,13 @@ body { min-height: 100dvh; background: var(--bg-color); color: var(--off-white);
 .page-heading > p:last-child { margin-top: 8px; color: var(--history-muted); }
 
 .overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
-.overview-card { display: grid; gap: 4px; padding: 15px 18px; border: 1px solid var(--history-border); border-radius: 15px; background: var(--history-surface); }
+.overview-card { display: grid; gap: 4px; padding: 15px 18px; border: 1px solid var(--history-border); border-radius: var(--card-border-radius); background: var(--history-surface); }
 .overview-card span { color: var(--appearance-text-soft, #d6e2e5); font-size: .82rem; }
 .overview-card strong { color: var(--history-highlight); font-size: 1.8rem; line-height: 1.1; }
 .overview-card-highlight { border-color: #e79f4066; background: linear-gradient(145deg, #29444a, #102f38); }
 
 .page-status { padding: 22px; border: 1px solid var(--history-border); border-radius: 15px; background: var(--appearance-navigation, #062630); color: var(--history-muted); text-align: center; }
-.game-detail { min-width: 0; padding: 18px; border: 1px solid var(--history-border); border-radius: 18px; background: var(--appearance-navigation, #062630); }
+.game-detail { min-width: 0; padding: 18px; border: 1px solid var(--history-border); border-radius: var(--card-border-radius); background: var(--appearance-navigation, #062630); }
 .detail-heading h2 { font-size: 1.35rem; }
 .detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--history-border); }
 .back-to-stats { display: inline-block; margin-bottom: 8px; color: var(--history-highlight); font-size: .85rem; text-decoration: none; }
@@ -37,15 +37,15 @@ body { min-height: 100dvh; background: var(--bg-color); color: var(--off-white);
 .frame-card { min-width: 0; padding: 8px; border: 1px solid var(--history-border); border-radius: 10px; background: var(--history-surface); }
 .frame-card h3 { margin-bottom: 5px; color: var(--history-muted); font-size: .7rem; font-weight: normal; }
 .frame-rolls { display: flex; min-height: 22px; gap: 4px; }
-.roll-cell { display: grid; min-width: 20px; height: 22px; place-items: center; border: 1px solid #ffffff24; border-radius: 4px; color: var(--off-white); font-size: .78rem; }
+.roll-cell { display: grid; min-width: 20px; height: 22px; place-items: center; border: 1px solid var(--appearance-border-subtle); border-radius: 4px; color: var(--app-text); font-size: .78rem; }
 .frame-total { display: block; margin-top: 4px; color: var(--history-highlight); font-size: .76rem; font-weight: bold; }
 .shot-list { display: grid; gap: 8px; margin-top: 16px; }
 .shot-list h3 { margin-bottom: 1px; font-size: 1rem; }
 .shot-row { display: grid; grid-template-columns: 80px 70px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 9px 11px; border-radius: 9px; background: var(--history-surface); font-size: .84rem; }
 .shot-frame { color: var(--history-muted); }
-.shot-pins { color: #e4ecee; }
+.shot-pins { color: var(--appearance-text-soft); }
 .shot-leave { color: var(--history-muted); overflow-wrap: anywhere; }
-.shot-foul { color: #ffc77d; }
+.shot-foul { color: var(--appearance-highlight); }
 .game-info-page :focus-visible { outline: 2px solid var(--history-highlight); outline-offset: 3px; }
 
 @media (max-width: 520px) {

@@ -71,7 +71,7 @@ body.has-app-shell .sidebar {
 /* Keep the open sidebar untransformed so native select menus stay anchored on mobile. */
 body.has-app-shell .sidebar_inactive { left: -100vw; transform: none; visibility: hidden; }
 body.has-app-shell .sidebar_active { left: 0; transform: none; visibility: visible; }
-.sidebar-brand { padding: 8px 12px 18px; font-size: 1.45rem; font-weight: bold; letter-spacing: .1em; color: var(--button-color-2); }
+.sidebar-brand { padding: 8px 12px 18px; font-size: 1.45rem; font-weight: bold; letter-spacing: .1em; color: var(--appearance-highlight); }
 body.has-app-shell .sidebar_links { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 body.has-app-shell .sidebar_section { height: auto; min-height: 0; margin: 0 0 4px; padding: 0; }
 body.has-app-shell .sidebar_section > .sidebar_button {
@@ -90,19 +90,19 @@ body.has-app-shell .sidebar_section > .sidebar_button {
     overflow-wrap: anywhere;
     cursor: pointer;
 }
-body.has-app-shell .sidebar_button:hover { background: #254e57; color: white; }
+body.has-app-shell .sidebar_button:hover { background: var(--appearance-selected); color: var(--appearance-text); }
 body.has-app-shell .sidebar_button[aria-current="page"] {
     border-left-color: var(--button-color-2);
-    background: #29444a;
-    color: #ffc77d;
+    background: var(--appearance-current);
+    color: var(--appearance-highlight);
     font-weight: bold;
 }
 body.has-app-shell .sidebar_section_close_sidebar { position: absolute; top: 16px; right: 12px; width: 36px; }
 body.has-app-shell .close_sidebar_button { width: 32px; height: 32px; margin: 0; border-radius: 8px; background: transparent; }
 body.has-app-shell .close_sidebar_button > div { width: 24px; height: 2px; background: var(--appearance-text-soft, #d6e2e5); }
 body.has-app-shell .sidebar .language-preference { flex: 0 0 auto; padding: 12px; border-top: 1px solid var(--shell-border); }
-body.has-app-shell .sidebar .language-preference label { font-size: .85rem; color: #a6bdc3; }
-body.has-app-shell .sidebar .language-preference select { background: #103440; color: #f5f7f7; border: 1px solid #52717b; font-size: 1rem; }
+body.has-app-shell .sidebar .language-preference label { font-size: .85rem; color: var(--appearance-muted); }
+body.has-app-shell .sidebar .language-preference select { background: var(--appearance-raised); color: var(--appearance-text); border: 1px solid var(--appearance-outline-strong); font-size: 1rem; }
 body.has-app-shell .sidebar-language-picker { position: relative; width: 100%; }
 body.has-app-shell .sidebar-language-trigger {
     display: flex;
@@ -112,10 +112,10 @@ body.has-app-shell .sidebar-language-trigger {
     width: 100%;
     min-height: 2.75rem;
     padding: .5rem .75rem;
-    border: 1px solid #52717b;
+    border: 1px solid var(--appearance-outline-strong);
     border-radius: .5rem;
-    background: #103440;
-    color: #f5f7f7;
+    background: var(--appearance-raised);
+    color: var(--appearance-text);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -135,10 +135,10 @@ body.has-app-shell .sidebar-language-menu {
     max-height: min(50dvh, 280px);
     overflow-y: auto;
     padding: 6px;
-    border: 1px solid #52717b;
+    border: 1px solid var(--appearance-outline-strong);
     border-radius: 12px;
-    background: #142b32;
-    box-shadow: 0 8px 24px #0008;
+    background: var(--appearance-navigation);
+    box-shadow: 0 8px 24px var(--appearance-shadow);
 }
 body.has-app-shell .sidebar-language-menu[hidden] { display: none; }
 body.has-app-shell .sidebar-language-menu [role="option"] {
@@ -149,7 +149,7 @@ body.has-app-shell .sidebar-language-menu [role="option"] {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #e3eaec;
+    color: var(--appearance-text-soft);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -157,8 +157,8 @@ body.has-app-shell .sidebar-language-menu [role="option"] {
 body.has-app-shell .sidebar-language-menu [role="option"][aria-selected="true"],
 body.has-app-shell .sidebar-language-menu [role="option"]:hover,
 body.has-app-shell .sidebar-language-menu [role="option"]:focus-visible {
-    background: #1d5cb8;
-    color: #fff;
+    background: var(--appearance-selected);
+    color: var(--appearance-text);
 }
 body.has-app-shell .sidebar_auth { flex: 0 0 auto; padding-top: 8px; margin: 0; border-top: 1px solid var(--shell-border); }
 body.has-app-shell .sidebar_auth > button { min-height: 44px; margin: 0; border-radius: 10px; font-size: 1rem; padding: 10px; cursor: pointer; }

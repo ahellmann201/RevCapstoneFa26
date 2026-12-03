@@ -4,6 +4,7 @@ import {
     createBallForCurrentUser as createBall,
     deleteBallForCurrentUser as deleteBallRequest,
     getCachedBalls as getBalls,
+    updateBallForCurrentUser as updateBallRequest,
 } from "./database.js";
 import {
     createBallFilterPopup,
@@ -14,6 +15,8 @@ import {
     openDeleteBallPopup,
     showMiniPopup,
 } from "./popups.js";
+
+const BALL_IMAGE_DROP_SHADOW = "drop-shadow(0 4px 6px rgb(0 0 0 / 35%))";
 
 loadNavbar();
 let activeFilters = {};
@@ -28,16 +31,23 @@ const suggestionsContainer = document.getElementById("ball-search-suggestions");
 const ballListContainer = document.getElementById("ball-list-container");
 const filterBallButton = document.getElementById("filter-ball-button");
 
-createBallPopup(async (values) => {
-    await createBall({
+createBallPopup(async (values, ballID) => {
+    const ballDetails = {
         ball_name: values.ball_name.trim(),
-        color: values.color,
+        color: values.color || null,
         core_type: values.core_type,
         weight: Number(values.weight),
-    });
+    };
+
+    if (ballID) {
+        await updateBallRequest(ballID, ballDetails);
+    } else {
+        await createBall(ballDetails);
+    }
+
     resetSearch();
     await loadAndRenderBalls(activeFilters);
-    showMiniPopup("Ball added to your arsenal");
+    showMiniPopup(ballID ? "Ball updated" : "Ball added to your arsenal");
 });
 
 createDeleteBallPopup(async (ball) => {
@@ -67,7 +77,7 @@ filterBallButton.addEventListener("click", () => {
 });
 
 const addBallButton = document.getElementById("add-ball-button");
-addBallButton.addEventListener("click", openBallPopup);
+addBallButton.addEventListener("click", () => openBallPopup());
 
 searchInput.addEventListener("input", () => {
     const query = searchInput.value.trim();
@@ -176,7 +186,7 @@ function renderBalls(balls) {
         addButton.className = "no_balls_add_button";
         addButton.type = "button";
         addButton.textContent = "Add a Ball";
-        addButton.addEventListener("click", openBallPopup);
+        addButton.addEventListener("click", () => openBallPopup());
 
         emptyState.append(message, addButton);
         ballListContainer.appendChild(emptyState);
@@ -230,15 +240,15 @@ function resetSearch() {
 }
 
 function ballImageFilter(color) {
-    if (!color) return "";
+    if (!color) return BALL_IMAGE_DROP_SHADOW;
 
     const probe = document.createElement("span");
     probe.style.color = color;
-    if (!probe.style.color) return "";
+    if (!probe.style.color) return BALL_IMAGE_DROP_SHADOW;
     document.body.appendChild(probe);
     const rgb = getComputedStyle(probe).color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
     probe.remove();
-    if (!rgb || rgb.length !== 3) return "";
+    if (!rgb || rgb.length !== 3) return BALL_IMAGE_DROP_SHADOW;
 
     const [red, green, blue] = rgb.map((value) => value / 255);
     const max = Math.max(red, green, blue);
@@ -250,12 +260,8 @@ function ballImageFilter(color) {
         else if (max === green) hue = 60 * ((blue - red) / delta + 2);
         else hue = 60 * ((red - green) / delta + 4);
     }
-    return `sepia(1) saturate(100) hue-rotate(${(hue + 360 - 35) % 360}deg)`;
-}
-
-function resizeBallName(textarea) {
-    textarea.style.height = "auto";
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    const colorFilter = `sepia(1) saturate(100) hue-rotate(${(hue + 360 - 35) % 360}deg)`;
+    return `${colorFilter} ${BALL_IMAGE_DROP_SHADOW}`;
 }
 
 class BallListItem extends HTMLElement {
@@ -270,26 +276,23 @@ class BallListItem extends HTMLElement {
                     <div class="ball_image_container" style="background-color: transparent; display: inline-block;">
                         <img src="/icons/ball.png" class="ball_image" style="display: block; mix-blend-mode: multiply">
                     </div>
-                    <textarea class="ball_name" rows="1" wrap="soft" aria-label="Ball name" placeholder="Ball name"></textarea>
+                    <div class="ball_name"></div>
                     <button class="ball_expand_button" type="button" aria-expanded="false">Expand</button>
                 </div>
                 <div class="ball_details" hidden>
                     <p style="white-space: pre-line"></p>
-                    <button class="ball_delete_button" type="button">Delete ball</button>
+                    <div class="ball_details_actions">
+                        <button class="ball_delete_button" type="button">Delete ball</button>
+                        <button class="ball_edit_button" type="button">Edit ball</button>
+                    </div>
                 </div>
             `;
 
             this.querySelector(".ball_details p").textContent = this.getAttribute("details");
             this.querySelector(".ball_image_container").style.backgroundColor = this.getAttribute("color") ?? "";
             this.querySelector(".ball_image").style.filter = imageFilter;
-            const nameField = this.querySelector(".ball_name");
-            nameField.value = this.getAttribute("name") ?? "";
-            resizeBallName(nameField);
-            requestAnimationFrame(() => resizeBallName(nameField));
-            this.querySelector(".ball_name").addEventListener("input", (event) => {
-                this.setAttribute("name", event.currentTarget.value);
-                resizeBallName(event.currentTarget);
-            });
+            const nameDisplay = this.querySelector(".ball_name");
+            nameDisplay.textContent = this.getAttribute("name") ?? "";
 
             this.querySelector(".ball_expand_button").addEventListener("click", (event) => {
                 const button = event.currentTarget;
@@ -301,6 +304,16 @@ class BallListItem extends HTMLElement {
                 openDeleteBallPopup({
                     ball_id: this.dataset.ballId,
                     ball_name: this.getAttribute("name"),
+                });
+            });
+
+            this.querySelector(".ball_edit_button").addEventListener("click", () => {
+                openBallPopup({
+                    ball_id: this.dataset.ballId,
+                    ball_name: this.getAttribute("name"),
+                    color: this.getAttribute("color"),
+                    core_type: this.dataset.coreType,
+                    weight: this.dataset.weight,
                 });
             });
         }
@@ -325,10 +338,9 @@ class BallListItem extends HTMLElement {
     attributeChangedCallback(name, oldValue, newValue) {
         if (oldValue === newValue) return;
         if (name === "name") {
-            const input = this.querySelector(".ball_name");
-            if (input && input.value !== newValue) {
-                input.value = newValue ?? "";
-                resizeBallName(input);
+            const nameDisplay = this.querySelector(".ball_name");
+            if (nameDisplay && nameDisplay.textContent !== newValue) {
+                nameDisplay.textContent = newValue ?? "";
             }
         } else if (name === "color") {
             const image = this.querySelector(".ball_image");
@@ -347,7 +359,9 @@ export function addBall(ball) {
     const item = document.createElement("ball-list-item");
     item.dataset.ballId = String(ball.ball_id);
     item.setAttribute("name", ball.ball_name);
-    item.setAttribute("details", `Weight: ${ball.weight} lbs\nCore: ${ball.core_type}`)
+    item.setAttribute("details", `Weight: ${ball.weight} lbs\nCore: ${ball.core_type}`);
+    item.dataset.weight = String(ball.weight);
+    item.dataset.coreType = ball.core_type;
     if (ball.color) item.setAttribute("color", ball.color);
 
     container.appendChild(item);
