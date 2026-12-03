@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir -r /app/requirements-frame-results.txt
 
 COPY core /app/core
 COPY src /app/src
-COPY frame_results_main.py /app/frame_results_main.py
+COPY frame_results_main.py request_guard.py /app/
 
 EXPOSE 8000
 CMD ["sh", "-c", "uvicorn frame_results_main:app --host 0.0.0.0 --port ${PORT:-8000}"]
