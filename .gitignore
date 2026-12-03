@@ -79,6 +79,9 @@ htmlcov/
 *.bak
 *.dump
 
+# Local-only personal test account snapshot
+Database/database/sqlite_seed_dhake.local.sql
+
 # ==========================================
 # Test reports and coverage
 # ==========================================

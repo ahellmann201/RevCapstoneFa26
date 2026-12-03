@@ -13,6 +13,9 @@ from Database.database.sqlite_schema import initialize_schema
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_DATABASE_PATH = PROJECT_ROOT / "test_database" / "revmetrix_test.db"
 SEED_FILE = PROJECT_ROOT / "Database" / "database" / "sqlite_seed.sql"
+LOCAL_DHAKE_SEED_FILE = (
+    PROJECT_ROOT / "Database" / "database" / "sqlite_seed_dhake.local.sql"
+)
 EXPECTED_TABLES = {
     "users",
     "clients",
@@ -70,8 +73,14 @@ def initialize(path: Path) -> None:
     with closing(connect(path)) as connection:
         initialize_schema(connection)
         connection.executescript(SEED_FILE.read_text(encoding="utf-8"))
+        if LOCAL_DHAKE_SEED_FILE.is_file():
+            connection.executescript(
+                LOCAL_DHAKE_SEED_FILE.read_text(encoding="utf-8")
+            )
     print(f"Initialized test database schema at {path}")
     print(f"Applied starter data from {SEED_FILE.name}")
+    if LOCAL_DHAKE_SEED_FILE.is_file():
+        print("Applied local DHake account snapshot")
 
 
 def reset(path: Path) -> None:
