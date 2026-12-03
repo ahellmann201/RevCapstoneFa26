@@ -23,7 +23,7 @@ jobs:
       - run: npm run build
         env:
           VITE_API_BASE_URL: https://api.revmetrix.io
-          VITE_CICLOPES_API_BASE: ${{ vars.CICLOPES_API_BASE }}
+          VITE_CICLOPES_API_BASE: ${{ vars.CICLOPES_API_BASE || 'https://api.revmetrix.io/ciclopes' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -161,3 +161,17 @@ the free instance restarts or sleeps.
 Render's free web services can sleep after 15 minutes without traffic and may
 restart. Their filesystem is ephemeral; this API does not persist uploaded
 videos or require a disk. See [Render's free-service limits](https://render.com/docs/free).
+
+## RevMetrix production deployment
+
+The project Pages workflow defaults to `https://api.revmetrix.io/ciclopes`.
+A repository Actions variable `CICLOPES_API_BASE` can override that address.
+The service runs separately from the bowling API on DigitalOcean, with port 8001
+bound to host loopback. Nginx Proxy Manager routes `/ciclopes/` to the service and
+strips that prefix. Its host configuration is persisted in Proxy Manager's advanced
+configuration. Only the known proxy IP is trusted by Uvicorn for forwarded client
+addresses; the proxy overwrites X-Forwarded-For rather than accepting a caller's value.
+The service accepts the exact Pages origin and applies request-size and rate limits.
+The service receives compact detection JSON, not original uploaded videos.
+Live pose inference and video persistence between the analysis and saved sample pages
+remain separate work. The optional metrics endpoint stays disabled unless configured.
