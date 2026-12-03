@@ -13,7 +13,7 @@ const ITEMS = {
     establishments: { label: "Establishments", href: "./establishments.html", width: 1, height: 1 },
     archives: { label: "Event Archives", href: "./eventArchives.html", width: 1, height: 1 },
     stats: { label: "Stats", href: "./stats.html", width: 1, height: 1 },
-    ciclops: { label: "Ciclops", href: "./ciclops.html", width: 1, height: 1 },
+    ciclops: { label: "Ciclopes", href: "./onnx-demo.html", width: 1, height: 1 },
     smartDot: { label: "Smart Dot", href: "./smart_dot.html", width: 1, height: 1 },
     smartWatch: { label: "Smart Watch", href: "./smart_watch.html", width: 1, height: 1 },
     settings: { label: "Account Settings", href: "./account_settings.html", width: 1, height: 1 },

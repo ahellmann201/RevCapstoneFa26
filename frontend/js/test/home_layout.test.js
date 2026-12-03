@@ -239,3 +239,9 @@ it("returns from tile submenus to the same tile without closing the editor or sa
     expect(document.getElementById("back-module-picker").hidden).toBe(true);
     expect(request).not.toHaveBeenCalled();
 });
+
+it("opens the working Ciclopes lane-analysis page from the home tile", () => {
+    localStorage.setItem("revmetrix:home-layout:v1:guest", JSON.stringify([{ id: "ciclops", slot: 0 }]));
+    initHomeLayout();
+    expect(document.querySelector('a[data-home-module="ciclops"]').getAttribute("href")).toBe("./onnx-demo.html");
+});

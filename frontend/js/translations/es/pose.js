@@ -1,4 +1,5 @@
 export default {
+    "Ciclopes views": "Vistas de Ciclopes",
     "Saved 3D pose preview": "Vista previa de pose 3D guardada",
     "SAM pose preview": "Vista previa de pose SAM",
     "SAVED POSE PREVIEW": "VISTA PREVIA DE POSE GUARDADA",

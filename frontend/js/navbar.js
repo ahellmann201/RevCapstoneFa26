@@ -391,6 +391,7 @@ export function loadNavbar() {
         "sidebar-account-settings-button": "account_settings.html",
     };
     let page = window.location.pathname.split("/").pop() || "index.html";
+    if (page === "pose-test.html" || page === "ciclops.html") page = "onnx-demo.html";
     if (page === "game.html" || page === "game_info.html") page = "games.html";
     for (const [id, path] of Object.entries(routes)) {
         if (path === page) document.getElementById(id).setAttribute("aria-current", "page");

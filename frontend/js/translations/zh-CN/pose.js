@@ -1,4 +1,5 @@
 export default {
+    "Ciclopes views": "Ciclopes 视图",
     "Saved 3D pose preview": "已保存的 3D 姿态预览",
     "SAM pose preview": "SAM 姿态预览",
     "SAVED POSE PREVIEW": "已保存姿态预览",

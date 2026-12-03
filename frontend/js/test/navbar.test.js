@@ -252,3 +252,9 @@ it("registers only one reload handler when the navbar is rebuilt", () => {
 
     expect(reload).toHaveBeenCalledOnce();
 });
+
+it("keeps Ciclopes selected while viewing its saved pose preview", () => {
+    window.history.replaceState(null, "", "./pose-test.html");
+    loadNavbar();
+    expect(document.getElementById("ciclopes-button").getAttribute("aria-current")).toBe("page");
+});

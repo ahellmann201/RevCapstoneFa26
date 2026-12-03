@@ -259,3 +259,14 @@ body.has-app-shell .game-info-page { width: min(calc(100% - 32px), 1180px); }
     body.has-app-shell .header { top: calc(var(--navbar-height) + var(--phone-top-space)); }
     body.has-app-shell .sidebar { padding-top: calc(20px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Ciclopes reuses game styles, but has no score/footer side column. */
+body.has-app-shell .game_page.onnx-page {
+    display: block;
+    width: min(100%, 1100px);
+}
+body.has-app-shell .onnx-page > .lane_panel { width: 100%; }
+.ciclopes-views { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 22px; }
+.ciclopes-views a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--shell-border); border-radius: 12px; color: var(--app-text); background: var(--shell-surface); text-decoration: none; font-weight: bold; }
+.ciclopes-views a[aria-current="page"] { border-color: #27b3b0; box-shadow: inset 0 -3px #27b3b0; }
+.ciclopes-views a:hover, .ciclopes-views a:focus-visible { outline: 2px solid #27b3b0; outline-offset: 2px; }
