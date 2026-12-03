@@ -1,5 +1,6 @@
 /** es interface strings: account. */
 export default {
+    "Logout could not be completed remotely. Please try again.": "No se pudo cerrar la sesión en el servidor. Inténtalo de nuevo.",
     "Appearance": "Apariencia",
     "Saved on this browser, including when logged out.": "Se guarda en este navegador, incluso al cerrar sesión.",
     "Language": "Idioma",

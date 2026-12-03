@@ -1,6 +1,6 @@
 import * as Cache from "./cache.js";
 import * as Database from "./database.js";
-import { getLanguage, setLanguage } from "./language.js";
+import { getLanguage, setLanguage, translate } from "./language.js";
 
 export function clearAuthToken() {
     Cache.clearCache();
@@ -26,8 +26,23 @@ export function getAuthToken(forceNoToken = false) {
     return token && token !== "null" ? token : null;
 }
 
-export function logOut() {
-    clearAuthToken();
+export async function logOut() {
+    if (!getAuthToken()) { clearAuthToken(); return true; }
+    const button = document.getElementById("log-out-confirm");
+    const status = document.getElementById("logout-error");
+    if (button) button.disabled = true;
+    if (status) status.textContent = "";
+    try {
+        await Database.request("/auth/logout", { method: "POST" });
+        clearAuthToken();
+        return true;
+    } catch (error) {
+        if (error.status === 401) { clearAuthToken(); return true; }
+        if (status) status.textContent = translate("Logout could not be completed remotely. Please try again.");
+        return false;
+    } finally {
+        if (button) button.disabled = false;
+    }
 }
 
 export async function checkAuthToken(forceInvalid = false) {

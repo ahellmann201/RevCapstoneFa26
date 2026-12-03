@@ -1,5 +1,6 @@
 /** en interface strings: account. */
 export default {
+    "Logout could not be completed remotely. Please try again.": "Logout could not be completed remotely. Please try again.",
     "Appearance": "Appearance",
     "Saved on this browser, including when logged out.": "Saved on this browser, including when logged out.",
     "Language": "Language",

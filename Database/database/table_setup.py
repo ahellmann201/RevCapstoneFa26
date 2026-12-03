@@ -1,3 +1,4 @@
+from Database.database.auth_security_schema import SQLSERVER_AUTH_SECURITY_SCHEMA
 import pyodbc
 
 from Database.database.password_reset_schema import SQLSERVER_RESET_SCHEMA
@@ -228,7 +229,7 @@ END;
 """
 
 
-SCHEMA += SQLSERVER_RESET_SCHEMA
+SCHEMA += SQLSERVER_RESET_SCHEMA + SQLSERVER_AUTH_SECURITY_SCHEMA
 
 
 def create_database(connection_string: str) -> pyodbc.Connection:

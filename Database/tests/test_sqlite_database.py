@@ -10,6 +10,7 @@ from Database.database.sqlite_schema import initialize_schema
 
 
 EXPECTED_TABLES = {
+    "auth_login_limits", "auth_revoked_tokens",
     "users",
     "user_home_layouts",
     "clients",

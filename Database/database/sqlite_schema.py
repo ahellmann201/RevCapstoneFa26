@@ -1,5 +1,7 @@
 """SQLite equivalent of the SQL Server schema used by the current API."""
 
+from Database.database.auth_security_schema import SQLITE_AUTH_SECURITY_SCHEMA
+
 from Database.database.password_reset_schema import SQLITE_RESET_SCHEMA
 
 
@@ -118,7 +120,7 @@ CREATE TABLE IF NOT EXISTS shots (
 
 
 def initialize_schema(connection):
-    connection.executescript(SCHEMA + SQLITE_RESET_SCHEMA)
+    connection.executescript(SCHEMA + SQLITE_RESET_SCHEMA + SQLITE_AUTH_SECURITY_SCHEMA)
     if not any(row[1] == "nickname" for row in connection.execute("PRAGMA table_info(games)")):
         connection.execute("ALTER TABLE games ADD COLUMN nickname TEXT")
     migrate_user_language(connection)

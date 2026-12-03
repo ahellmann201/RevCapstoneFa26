@@ -1,8 +1,9 @@
 /** Tests token storage, retrieval, and logout behavior. */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAuthToken, getAuthToken, logOut, setAuthToken } from '../authentication'
 import * as Requests from '../requests.js'
 import * as Cache from '../cache.js'
+import * as Database from '../database.js'
 
 describe('authentication', () => {
     beforeEach(() => {
@@ -41,15 +42,26 @@ describe('authentication', () => {
         expect(getAuthToken()).toBeNull()
     })
 
-    it('logs out and clears session preferences', () => {
+    it('logs out and clears session preferences after server revocation', async () => {
+        const revoke = vi.spyOn(Database, 'request').mockResolvedValue(null)
         setAuthToken('Auth Token')
         Cache.setShowFullDisplayName(true)
         Cache.setMainhand('left')
 
-        logOut()
+        await logOut()
+        expect(revoke).toHaveBeenCalledWith('/auth/logout', { method: 'POST' })
+        revoke.mockRestore()
 
         expect(getAuthToken()).toBeNull()
         expect(Cache.getShowFullDisplayName()).toBe(false)
         expect(sessionStorage.getItem('mainhand')).toBeNull()
     })
 })
+
+it('retains the token when remote logout fails so it can be retried', async () => {
+    sessionStorage.setItem('authentication_token', 'retry-token');
+    const revoke = vi.spyOn(Database, 'request').mockRejectedValue(new Error('offline'));
+    expect(await logOut()).toBe(false);
+    expect(getAuthToken()).toBe('retry-token');
+    revoke.mockRestore();
+});

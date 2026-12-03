@@ -699,3 +699,27 @@ Before deploying this version of the bowling API to SQL Server, back up the data
 The Ciclopes lane-analysis page links to **Saved 3D pose preview** (`pose-test.html`). This optional preview plays a bundled bowling clip alongside saved SAM 3D skeleton output, synchronized to video playback time. Drag the skeleton to rotate it. The page and bundled assets are included in the GitHub Pages build and require no bowling API or SQL schema changes.
 
 This is **saved sample playback**, not live pose inference for uploaded videos. The current Ciclopes `/fourdbody/run` endpoint returns HTTP 501 because live Pose3D inference is disabled. The normal lane-analysis flow remains separate. See `frontend/POSE-TEST.md` for the integration handoff and API response format.
+
+### Authentication security update
+
+Before deploying this API version to an existing SQL Server, run
+`Database/scripts/migrate_auth_security.sql` against the application database.
+It adds `auth_login_limits` and `auth_revoked_tokens` without changing bowling records.
+Fresh SQLite initialization and fresh SQL Server setup include these tables.
+Deploy the migrated backend before publishing the updated logout UI.
+
+Access tokens remain signed JWTs with a 30-minute expiry and password-change/reset
+invalidation. Every new token has a random identifier. Logout stores only its SHA-256
+digest until token expiry; a revoked token is rejected on subsequent authenticated requests.
+Expired revocations are removed on logout. Failed sign-ins are limited across API
+workers using database transactions: five failures per normalized username and thirty
+per source address in a 30-minute window. A successful sign-in clears the account's
+failure count; changing a client device ID does not bypass the limits. Expired limit
+rows are removed on sign-in. The source address is `request.client.host`; configure
+the deployment's trusted reverse proxies correctly, since a shared proxy address can
+otherwise group users under one source limit. The application does not parse forwarded
+headers itself. Network failure during logout retains the session and offers a retry.
+
+Run `python -m pytest Database/tests/test_auth_security.py -q` for the isolated SQLite
+security scenario. Hosted SQL Server migration/concurrency verification is a separate
+deployment check; the offline scenario does not claim to exercise the hosted database.

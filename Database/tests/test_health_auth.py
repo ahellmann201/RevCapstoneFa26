@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+from contextlib import nullcontext
+
 import jwt
 import pyodbc
 import pytest
@@ -130,7 +132,7 @@ def test_valid_token_returns_profile(client, modules, db):
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200
     assert response.json()["user_id"] == 7
-    assert cursor.execute.call_args.args[1] == (7,)
+    assert cursor.execute.call_args.args[1] == (7, auth.token_digest(token))
 
 
 def test_display_name_update(authenticated, db):
@@ -146,3 +148,8 @@ def test_missing_signing_secret(client, monkeypatch):
     monkeypatch.delenv("JWT_SECRET")
     response = client.post("/auth/login", json={"username": "bowler", "password": "TestPass123!"})
     assert response.status_code == 503
+
+@pytest.fixture(autouse=True)
+def isolated_throttle_in_mock_auth_tests(modules, monkeypatch):
+    # Throttling is tested with a real isolated SQLite database in test_auth_security.
+    monkeypatch.setattr(modules[1], "login_throttle", lambda *args: nullcontext())

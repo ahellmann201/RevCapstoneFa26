@@ -1,3 +1,6 @@
+import hashlib
+import secrets
+from time import time
 import hmac
 import os
 from contextlib import contextmanager
@@ -5,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
@@ -147,6 +150,7 @@ def issue_access_token(user_id: int, encoded_hash: bytes, secret: str) -> str:
         {
             "sub": str(user_id),
             "pwd": password_stamp(secret, encoded_hash),
+            "jti": secrets.token_urlsafe(32),
             "iat": now,
             "exp": now + timedelta(minutes=TOKEN_MINUTES),
             "iss": TOKEN_ISSUER,
@@ -231,8 +235,63 @@ def register(data: RegisterRequest) -> UserResponse:
     return result
 
 
+@contextmanager
+def login_throttle(username, address):
+    # Do not trust forwarded headers or client-supplied device identifiers.
+    # Account and source limits are independent, so changing a device ID cannot reset them.
+    now = int(time())
+    buckets = sorted([
+        (hashlib.sha256(("account:" + username.casefold()).encode()).hexdigest(), 5),
+        (hashlib.sha256(("source:" + address).encode()).hexdigest(), 30),
+    ])
+    with database() as connection:
+        cursor = connection.cursor()
+        try:
+            if DB_TYPE == "sqlite":
+                cursor.execute("BEGIN IMMEDIATE")
+            cursor.execute("DELETE FROM auth_login_limits WHERE reset_at <= ?", (now,))
+            counts = {}
+            for bucket, limit in buckets:
+                hint = " WITH (UPDLOCK, HOLDLOCK)" if DB_TYPE == "sqlserver" else ""
+                cursor.execute(f"SELECT failures FROM auth_login_limits{hint} WHERE bucket = ?", (bucket,))
+                row = cursor.fetchone()
+                counts[bucket] = row[0] if row else 0
+                if counts[bucket] >= limit:
+                    raise HTTPException(429, "Too many failed attempts. Please try again later.", headers={"Retry-After": "1800"})
+            try:
+                yield
+            except HTTPException as error:
+                if error.status_code != 401:
+                    raise
+                for bucket, _ in buckets:
+                    if counts[bucket]:
+                        cursor.execute("UPDATE auth_login_limits SET failures = failures + 1 WHERE bucket = ?", (bucket,))
+                    else:
+                        cursor.execute("INSERT INTO auth_login_limits (bucket, failures, reset_at) VALUES (?, 1, ?)", (bucket, now + 1800))
+                connection.commit()
+                raise
+            else:
+                account = hashlib.sha256(("account:" + username.casefold()).encode()).hexdigest()
+                cursor.execute("DELETE FROM auth_login_limits WHERE bucket = ?", (account,))
+                connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+
+
+def token_digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 @router.post("/login", response_model=TokenResponse)
-def login(data: LoginRequest, response: Response) -> TokenResponse:
+def login(data: LoginRequest, response: Response, request: Request) -> TokenResponse:
+    with login_throttle(data.username, request.client.host if request.client else "unknown"):
+        return verify_login(data, response)
+
+
+def verify_login(data: LoginRequest, response: Response) -> TokenResponse:
     secret = signing_secret()
 
     with database() as connection:
@@ -335,8 +394,9 @@ def current_user(
                     main_language
                 FROM users
                 WHERE user_id = ?
+                  AND NOT EXISTS (SELECT 1 FROM auth_revoked_tokens WHERE token_hash = ?)
                 """,
-                (user_id,),
+                (user_id, token_digest(credentials.credentials)),
             )
             row = cursor.fetchone()
 
@@ -350,6 +410,31 @@ def current_user(
         raise unauthorized()
 
     return user_response((*row[:5], row[6] if len(row) > 6 else "en"))
+
+
+@router.post("/logout", status_code=204)
+def logout(user: Annotated[UserResponse, Depends(current_user)],
+           credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]):
+    token = credentials.credentials
+    claims = jwt.decode(token, signing_secret(), algorithms=["HS256"],
+                        issuer=TOKEN_ISSUER, audience=TOKEN_AUDIENCE)
+    with database() as connection:
+        cursor = connection.cursor()
+        try:
+            if DB_TYPE == "sqlite":
+                cursor.execute("BEGIN IMMEDIATE")
+            cursor.execute("DELETE FROM auth_revoked_tokens WHERE expires_at <= ?", (int(time()),))
+            hint = " WITH (UPDLOCK, HOLDLOCK)" if DB_TYPE == "sqlserver" else ""
+            cursor.execute(f"SELECT token_hash FROM auth_revoked_tokens{hint} WHERE token_hash = ?", (token_digest(token),))
+            if cursor.fetchone() is None:
+                cursor.execute("INSERT INTO auth_revoked_tokens (token_hash, expires_at) VALUES (?, ?)", (token_digest(token), claims["exp"]))
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/me", response_model=UserResponse)

@@ -1,5 +1,6 @@
 /** zh-CN interface strings: account. */
 export default {
+    "Logout could not be completed remotely. Please try again.": "无法在服务器上退出登录。请重试。",
     "Appearance": "外观",
     "Saved on this browser, including when logged out.": "保存在此浏览器中，退出登录后仍然有效。",
     "Language": "语言",

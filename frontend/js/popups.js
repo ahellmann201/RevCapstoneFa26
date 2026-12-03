@@ -776,6 +776,7 @@ export function createLogoutPopup() {
                 </h3>
             </div>
 
+            <p id="logout-error" role="status" aria-live="polite"></p>
             <div class="log_out_popup_buttons_container">
                 <button
                     class="log_out_popup_button log_out_cancel_button"

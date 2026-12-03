@@ -1,5 +1,6 @@
 /** fr interface strings: account. */
 export default {
+    "Logout could not be completed remotely. Please try again.": "La déconnexion du serveur a échoué. Réessayez.",
     "Appearance": "Apparence",
     "Saved on this browser, including when logged out.": "Enregistré dans ce navigateur, même après la déconnexion.",
     "Language": "Langue",

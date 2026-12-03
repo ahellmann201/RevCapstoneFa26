@@ -1,5 +1,6 @@
 /** de interface strings: account. */
 export default {
+    "Logout could not be completed remotely. Please try again.": "Die Abmeldung am Server ist fehlgeschlagen. Bitte erneut versuchen.",
     "Appearance": "Darstellung",
     "Saved on this browser, including when logged out.": "Wird in diesem Browser gespeichert, auch nach dem Abmelden.",
     "Language": "Sprache",
