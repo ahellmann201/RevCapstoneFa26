@@ -16,8 +16,11 @@ phone; no installation, VS Code, local server, or SSH tunnel is needed to use it
   `main` automatically update the live site.
 - **API and database:** FastAPI and SQL Server run separately on DigitalOcean.
   Login, saving, and loading shared data require the hosted API to be online.
-- **Ciclopes:** Browser inference is included in the website. Server-based
-  video analysis requires its separately configured Ciclopes service.
+- **Ciclopes:** The browser detects lane and ball positions, then submits reviewed
+  detection JSON to `https://api.revmetrix.io/ciclopes` for path and kinematics
+  analysis. The original video stays on the device for this workflow. This
+  separately hosted service does not perform live pose inference; the pose page
+  still replays a saved sample.
 
 Check [API health](https://api.revmetrix.io/health) or
 [database connectivity](https://api.revmetrix.io/health/db) if shared features

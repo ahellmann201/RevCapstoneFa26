@@ -164,8 +164,10 @@ videos or require a disk. See [Render's free-service limits](https://render.com/
 
 ## RevMetrix production deployment
 
-The project Pages workflow defaults to `https://api.revmetrix.io/ciclopes`.
-A repository Actions variable `CICLOPES_API_BASE` can override that address.
+The production Pages workflow sets `VITE_CICLOPES_API_BASE` to
+`https://api.revmetrix.io/ciclopes` explicitly. An older repository variable pointing
+to Render is intentionally ignored. Local builds can still use their own environment
+variable. The earlier variable-based setup above is an alternative deployment recipe.
 The service runs separately from the bowling API on DigitalOcean, with port 8001
 bound to host loopback. Nginx Proxy Manager routes `/ciclopes/` to the service and
 strips that prefix. Its host configuration is persisted in Proxy Manager's advanced
