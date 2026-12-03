@@ -15,6 +15,12 @@
     <navbar></navbar>
 
     <main class="game_page">
+        <header class="game_context" aria-label="Game details">
+            <h1 class="game_context_name" id="game-context-name"></h1>
+            <p class="game_context_detail game_context_establishment" id="game-context-establishment" hidden></p>
+            <p class="game_context_detail game_context_event" id="game-context-event" hidden></p>
+        </header>
+
         <section class="score_section" aria-labelledby="score_title">
             <div class="section_heading">
                 <h2 id="score_title">Scorecard</h2>
@@ -36,15 +42,7 @@
                     <p class="game_eyebrow">ON THE LANE</p>
                     <h2 id="frame_title" aria-live="polite">Frame 1</h2>
                 </div>
-
-                <div class="pin_legend">
-                    <span></span>
-                    Standing
-                </div>
             </header>
-
-            <p class="pin_hint">Tap the pins you knocked down.</p>
-            <p class="swipe_hint">Swipe left for the next shot. Swipe right to review previous shots.</p>
 
             <div class="lane_controls">
                 <div
@@ -79,14 +77,15 @@
         </section>
 
         <footer class="game_footer">
-            <div class="secondary_actions">
-                <button type="button" id="previous_shot" disabled>Previous Shot</button>
-                <button type="button" id="comment_button">Comment</button>
+            <div class="comment_row">
+                <p id="shot-comment-preview" class="comment_preview" hidden></p>
+                <button type="button" id="comment_button" class="comment_action">Comment</button>
             </div>
 
-            <button type="button" id="next_frame" class="next_button">
-                Next Shot
-            </button>
+            <div class="shot_navigation_actions">
+                <button type="button" id="previous_shot" class="previous_button" disabled>Previous Shot</button>
+                <button type="button" id="next_frame" class="next_button">Next Shot</button>
+            </div>
 
             <p id="game_status" class="game_status" aria-live="polite">
                 Frame 1 of 10

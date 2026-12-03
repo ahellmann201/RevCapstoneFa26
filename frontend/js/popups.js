@@ -1124,7 +1124,13 @@ class GameSetupDialog extends HTMLElement {
             composed: true,
             detail: {
                 eventId,
+                eventName: eventId > NO_PARENT_ID
+                    ? this.eventSelect.selectedOptions[0]?.textContent.trim() ?? ""
+                    : "",
                 establishmentId,
+                establishmentName: establishmentId > NO_PARENT_ID
+                    ? this.establishmentSelect.selectedOptions[0]?.textContent.trim() ?? ""
+                    : "",
                 sessionId: withoutSession
                     ? NO_PARENT_ID
                     : continuesSession ? this.matchingSession.session_id : null,

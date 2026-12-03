@@ -30,32 +30,32 @@
                 <button class="close-dialog" id="close-event" type="button" aria-label="Close">&times;</button>
             </header>
             <div class="establishment-fields">
-                <label class="establishment-field">Full Name (required)
+                <label class="establishment-field">Name (required)
                     <input name="event_name" type="text" maxlength="255" required autofocus>
                 </label>
-                <label class="establishment-field">Nickname
+                <label class="establishment-field">Nickname (optional)
                     <input name="nickname" type="text" maxlength="100">
                 </label>
-                <label class="establishment-field">Type
+                <label class="establishment-field">Type (optional)
                     <select name="event_type">
                         <option value="">Select type</option>
                         <option value="League" data-i18n="League">League</option><option value="Tournament" data-i18n="Tournament">Tournament</option><option value="Practice" data-i18n="Practice">Practice</option><option value="Other" data-i18n="Other">Other</option>
                     </select>
                 </label>
-                <label class="establishment-field">Location
+                <label class="establishment-field">Location (optional)
                     <select name="location_id" id="event-location"><option value="-1" data-i18n="No establishment">No establishment</option></select>
                 </label>
-                <label class="establishment-field">Week Day
+                <label class="establishment-field">Week Day (optional)
                     <select name="week_day">
                         <option value="" data-i18n="Select day">Select day</option>
                         <option value="Monday" data-i18n="Monday">Monday</option><option value="Tuesday" data-i18n="Tuesday">Tuesday</option><option value="Wednesday" data-i18n="Wednesday">Wednesday</option><option value="Thursday" data-i18n="Thursday">Thursday</option>
                         <option value="Friday" data-i18n="Friday">Friday</option><option value="Saturday" data-i18n="Saturday">Saturday</option><option value="Sunday" data-i18n="Sunday">Sunday</option>
                     </select>
                 </label>
-                <label class="establishment-field">Start Time
+                <label class="establishment-field">Start Time (optional)
                     <input name="start_time" type="time">
                 </label>
-                <label class="establishment-field">Games Per Session
+                <label class="establishment-field">Games Per Session (optional)
                     <span class="games-stepper">
                         <input name="games_per_session" id="event-games" type="number" min="1" max="2147483647" step="1" value="3" inputmode="numeric">
                         <button type="button" id="decrease-games" aria-label="Decrease games per session">-</button>

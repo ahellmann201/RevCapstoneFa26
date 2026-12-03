@@ -51,6 +51,9 @@ const previewLayers = [
 const imageName = document.getElementById("image-name");
 const videoInput = document.getElementById("video-file");
 const videoName = document.getElementById("video-name");
+const frameReviewPanel = document.querySelector(".review-panel");
+const laneCorrectionPanel = document.querySelector(".correction-panel");
+const analyzePanel = document.querySelector(".analyze-panel");
 const uploadStatus = document.getElementById("upload-status");
 const uploadResult = document.getElementById("upload-result");
 const analysisResult = document.getElementById("ciclopes-analysis-result");
@@ -1082,6 +1085,9 @@ function showVideoFrame(index) {
   if (!item || item.processing) return;
   const selectionVersion = ++frameSelectionVersion;
   selectedVideoFrame = index;
+  frameReviewPanel.hidden = false;
+  laneCorrectionPanel.hidden = false;
+  videoFrameReview.hidden = false;
   if (Number.isFinite(item.timeSeconds) && sourceVideo.readyState >= HTMLMediaElement.HAVE_METADATA && sourceVideo.paused) {
     sourceVideo.currentTime = item.timeSeconds;
   }
@@ -1988,7 +1994,6 @@ async function detectVideoFrames(file) {
   previewLayers.forEach(({ preview }) => { preview.hidden = true; });
   correctButton.disabled = true;
   frameList.replaceChildren();
-  videoFrameReview.hidden = false;
   frameProcessingStatus.hidden = false;
   frameProcessingStatus.textContent = "Opening video…";
   laneSelectionPanel.hidden = true;
@@ -2387,6 +2392,10 @@ async function processVideo(file) {
     return;
   }
   videoName.textContent = file.name;
+  frameReviewPanel.hidden = false;
+  laneCorrectionPanel.hidden = true;
+  videoFrameReview.hidden = true;
+  analyzePanel.hidden = true;
   uploadedVideoKey = null;
   sendCiclopesAnalysisButton.disabled = true;
   analysisResult.hidden = true;
@@ -2406,6 +2415,7 @@ async function processVideo(file) {
   try {
     await detectVideoFrames(file);
     const videoKey = await uploadPromise;
+    if (videoFrames.length) analyzePanel.hidden = false;
     if (videoKey) {
       uploadedVideoKey = videoKey;
       uploadResult.textContent = JSON.stringify({ file: file.name, videoKey, sampledFrames: videoFrames.length }, null, 2);
@@ -2415,6 +2425,8 @@ async function processVideo(file) {
       } else {
         uploadStatus.textContent = "Frames detected locally. Ciclopes analysis is unavailable until an API URL is configured by a developer.";
       }
+    } else if (videoFrames.length) {
+      uploadStatus.textContent = "Frames are ready locally, but the analysis session could not be prepared.";
     }
   } catch (error) {
     await uploadPromise;
@@ -2569,6 +2581,10 @@ fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
   imageName.textContent = file.name;
+  frameReviewPanel.hidden = true;
+  laneCorrectionPanel.hidden = false;
+  analyzePanel.hidden = true;
+  analysisResult.hidden = true;
   selectedVideoFrame = -1;
   clearVideoFrames();
   try {

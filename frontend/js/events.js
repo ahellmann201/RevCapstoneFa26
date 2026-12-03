@@ -1,6 +1,7 @@
 ﻿import { loadNavbar } from "./navbar.js";
 import { NO_PARENT_ID, request } from "./database.js";
 import { getAuthToken } from "./authentication.js";
+import { showMiniPopup } from "./popups.js";
 
 loadNavbar();
 const events = [];
@@ -176,7 +177,7 @@ form.addEventListener("submit", async (event) => {
         dialog.close();
         render();
         list.querySelector(`[data-event-id="${record.event_id}"]`)?.focus();
-        status.textContent = `${record.event_name} ${id ? "updated" : "saved"}.`;
+        showMiniPopup(`${record.event_name} ${id ? "updated" : "saved"}.`);
     } catch (error) {
         formStatus.textContent = error.message;
     } finally {

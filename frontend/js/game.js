@@ -2,6 +2,8 @@ import { enableSwipeNavigation } from "./swipe.js";
 import { loadNavbar } from "./navbar.js";
 import { getAuthToken } from "./authentication.js";
 import { openAuthPopup } from "./popups.js";
+import { translate } from "./language.js";
+import { NO_PARENT_ID, request } from "./database.js";
 import { createSavedGame, saveConfirmedShots, readSavedGame, updateSavedShot, updateShotComment } from "./game_persistence.js";
 import {
     setPinLeave,
@@ -53,6 +55,11 @@ const pinRack = document.getElementById("pin_rack");
 const frameTitle = document.getElementById("frame_title");
 const nextButton = document.getElementById("next_frame");
 const previousButton = document.getElementById("previous_shot");
+const commentRow = document.querySelector(".comment_row");
+const commentPreview = document.getElementById("shot-comment-preview");
+const gameContextName = document.getElementById("game-context-name");
+const gameContextEstablishment = document.getElementById("game-context-establishment");
+const gameContextEvent = document.getElementById("game-context-event");
 const gameStatus = document.getElementById("game_status");
 const foulButton = document.getElementById("foul_button");
 const gutterButton = document.getElementById("gutter_button");
@@ -72,7 +79,9 @@ if (pendingSetup) {
         const setup = JSON.parse(pendingSetup);
         if (!database.game && !database.eventId && !requestedDatabaseId) {
             database.selectedEventId = setup.eventId;
+            database.selectedEventName = setup.eventName ?? "";
             database.selectedEstablishmentId = setup.establishmentId;
+            database.selectedEstablishmentName = setup.establishmentName ?? "";
             database.selectedSessionId = setup.sessionId ?? null;
             database.selectedSessionEventId = setup.sessionEventId ?? null;
             database.selectedGameNumber = setup.gameNumber ?? 1;
@@ -163,6 +172,64 @@ function cacheGameProgress() {
     setGameState(gameId, gameState);
 }
 
+function updateGameContext() {
+    const savedGame = database.game;
+    const gameNumber = savedGame?.game_number ?? database.selectedGameNumber ?? 1;
+    const savedGameName = savedGame?.nickname?.trim();
+    const gameName = savedGameName
+        || (savedGame?.game_id != null ? `Game #${savedGame.game_id}` : `Game ${gameNumber}`);
+    const establishmentName = (database.selectedEstablishmentName ?? "").trim()
+        || translate("No establishment");
+    const eventName = (database.selectedEventName ?? "").trim()
+        || translate("No event");
+
+    gameContextName.textContent = gameName;
+    gameContextEstablishment.textContent = establishmentName;
+    gameContextEstablishment.hidden = false;
+    gameContextEvent.textContent = eventName;
+    gameContextEvent.hidden = false;
+}
+
+async function loadGameContext() {
+    updateGameContext();
+    if (!getAuthToken()) return;
+
+    let eventId = database.selectedEventId ?? database.eventId ?? NO_PARENT_ID;
+    let establishmentId = database.selectedEstablishmentId ?? NO_PARENT_ID;
+    const sessionId = Number(database.game?.session_id);
+    if (Number.isInteger(sessionId) && sessionId > NO_PARENT_ID) {
+        const session = await loadGameContextRecord(`/sessions/${sessionId}`);
+        if (session) {
+            eventId = session.event_id ?? eventId;
+            establishmentId = session.establishment_id ?? establishmentId;
+        }
+    }
+
+    const eventRequest = !database.selectedEventName && Number(eventId) > NO_PARENT_ID
+        ? loadGameContextRecord(`/events/${eventId}`)
+        : Promise.resolve(null);
+    const establishmentRequest = !database.selectedEstablishmentName
+        && Number(establishmentId) > NO_PARENT_ID
+        ? loadGameContextRecord(`/establishments/${establishmentId}`)
+        : Promise.resolve(null);
+    const [event, establishment] = await Promise.all([eventRequest, establishmentRequest]);
+
+    if (event?.event_name) database.selectedEventName = event.event_name;
+    if (establishment?.establishment_name) {
+        database.selectedEstablishmentName = establishment.establishment_name;
+    }
+    updateGameContext();
+    cacheGameProgress();
+}
+
+async function loadGameContextRecord(path) {
+    try {
+        return await request(path);
+    } catch {
+        return null;
+    }
+}
+
 async function finishGame() {
     if (getAuthToken() === null) {
         finishPopup.showModal();
@@ -223,18 +290,25 @@ function updateShortcutButtons() {
 
 function applyShortcut(type) {
     if (gameFinished || busy || loading || loadFailed || database.blocked) return;
-    selectedShortcut = type;
+
+    const shortcutButtons = {
+        foul: foulButton,
+        gutter: gutterButton,
+        spare: spareButton,
+        strike: strikeButton,
+    };
+    const isSelected = shortcutButtons[type].getAttribute("aria-pressed") === "true";
+    selectedShortcut = isSelected ? null : type;
 
     const displayedFrame = viewingFrame ?? currentFrame;
     const displayedShot = viewingFrame === null ? currentShot : viewingShot;
     const startingPins = getStartingPins(displayedFrame, displayedShot);
-    const foul = type === "foul";
+    const foul = type === "foul" && !isSelected;
     if (viewingFrame === null) currentFoul = foul;
 
-    // Foul and gutter credit zero pins.
-    // Restore the available rack so the following shot starts correctly.
-    const leave =
-        foul || type === "gutter" ? startingPins : [];
+    // A cleared shortcut resets the shot to its untouched rack.
+    // Foul and gutter also leave every available pin standing.
+    const leave = isSelected || foul || type === "gutter" ? startingPins : [];
 
     if (viewingFrame !== null) {
         saveEditedShot(displayedFrame, displayedShot, leave, foul);
@@ -394,22 +468,19 @@ pinLayout.forEach(({ number, row, column }) => {
 });
 
 function updateFrame() {
+    updateGameContext();
     const displayedFrame = viewingFrame ?? currentFrame;
     const displayedShots = getFrameShots(frames[displayedFrame - 1].id);
     const displayedShot = viewingFrame === null ? currentShot : viewingShot;
     const startingPins = getStartingPins(displayedFrame, displayedShot);
     const leave = getPinLeave(displayedShots[displayedShot - 1]) ?? startingPins;
+    updateCommentPreview(displayedShots[displayedShot - 1]);
 
     frameTitle.textContent = `Frame ${displayedFrame} \u00b7 Shot ${displayedShot}`;
 
     gameStatus.textContent = gameFinished
         ? "Game complete"
         : `Frame ${currentFrame} of ${FRAME_COUNT} \u00b7 Shot ${currentShot}`;
-
-    if (selectedShortcut && viewingFrame === null && !gameFinished) {
-        const name = selectedShortcut[0].toUpperCase() + selectedShortcut.slice(1);
-        gameStatus.textContent += ` — ${name} selected. Next Shot confirms it.`;
-    }
 
     pinRack.querySelectorAll(".pin").forEach((pin) => {
         const number = Number(pin.dataset.pin);
@@ -442,9 +513,7 @@ function updateFrame() {
         ).matches ? "instant" : "smooth"
     });
 
-    nextButton.textContent = viewingFrame !== null ? "Return to current frame" : gameFinished
-        ? "Finish"
-        : 'Next Shot';
+    nextButton.textContent = gameFinished ? "Finish" : "Next Shot";
     nextButton.disabled = busy || loading || loadFailed || Boolean(database.blocked);
 
     previousButton.disabled = busy || loading || loadFailed ||
@@ -453,6 +522,15 @@ function updateFrame() {
     cacheGameProgress();
     updateDatabaseControls();
     document.getElementById("comment_button").disabled = busy || loading || loadFailed;
+}
+
+function updateCommentPreview(shotId) {
+    const comment = (shotComments[shotId] ?? "").trim();
+    const hasComment = Boolean(comment);
+    commentRow.classList.toggle("has-comment", hasComment);
+    commentPreview.hidden = !hasComment;
+    commentPreview.textContent = comment;
+    commentPreview.title = comment;
 }
 
 function startNextShot() {
@@ -881,6 +959,7 @@ document.getElementById("shot-comment-form").addEventListener("submit", async (e
             shotComments[id] = text;
             cacheGameProgress();
         }
+        updateFrame();
         commentDialog.close();
     } catch (error) {
         commentStatus.textContent = error.message;
@@ -891,7 +970,7 @@ document.getElementById("shot-comment-form").addEventListener("submit", async (e
 });
 
 updateFrame();
-restoreDatabaseProgress();
+void restoreDatabaseProgress().then(loadGameContext);
 
 if (gameFinished && gameState.finishRequested && getAuthToken() !== null && !loading) {
     finishGame();

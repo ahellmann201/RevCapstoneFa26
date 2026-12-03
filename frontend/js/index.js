@@ -94,7 +94,9 @@ const gameSetupDialog = document.querySelector("game-setup-dialog");
 gameSetupDialog.addEventListener("game-setup-submit", ({ detail }) => {
     sessionStorage.setItem("pendingGameSetup", JSON.stringify({
         eventId: detail.eventId,
+        eventName: detail.eventName,
         establishmentId: detail.establishmentId,
+        establishmentName: detail.establishmentName,
         sessionId: detail.sessionId,
         sessionEventId: detail.sessionEventId,
         gameNumber: detail.gameNumber,
